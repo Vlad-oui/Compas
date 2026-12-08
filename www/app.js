@@ -22,21 +22,7 @@ const HABITS = [
   { id: 'sport', label: 'Sport ou balade', hint: 'Sport lundi, mercredi, vendredi' }, { id: 'courses', label: 'Courses du jour' },
   { id: 'cuisine', label: 'Cuisine midi et soir' }, { id: 'arret', label: 'Arrêt à 22 h 30' }
 ];
-const PRAYER = [
-  ['Signe de croix', 'Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il.'],
-  ['Présence de Dieu', 'Mettons-nous en la présence de Dieu et adorons-le.'],
-  ['Acte de foi', 'Mon Dieu, je crois fermement toutes les vérités que vous avez révélées et que vous nous enseignez par votre Église, parce que vous ne pouvez ni vous tromper ni nous tromper.'],
-  ['Acte d’espérance', 'Mon Dieu, j’espère avec une ferme confiance que vous me donnerez, par les mérites de Jésus-Christ, votre grâce en ce monde et, si j’observe vos commandements, le bonheur éternel dans l’autre, parce que vous l’avez promis et que vous êtes fidèle dans vos promesses.'],
-  ['Acte de charité', 'Mon Dieu, je vous aime de tout mon cœur et plus que toutes choses, parce que vous êtes infiniment bon et infiniment aimable, et j’aime mon prochain comme moi-même pour l’amour de vous.'],
-  ['Remerciement et offrande', '(Texte à reprendre de La Porte Latine : touche « Modifier les textes ».)'],
-  ['Résolution et demande de grâces', '(Texte à reprendre de La Porte Latine : touche « Modifier les textes ».)'],
-  ['Notre Père', 'Notre Père, qui êtes aux cieux, que votre nom soit sanctifié, que votre règne arrive, que votre volonté soit faite sur la terre comme au ciel. Donnez-nous aujourd’hui notre pain de chaque jour. Pardonnez-nous nos offenses, comme nous pardonnons à ceux qui nous ont offensés. Et ne nous laissez pas succomber à la tentation, mais délivrez-nous du mal. Ainsi soit-il.'],
-  ['Je vous salue Marie', 'Je vous salue, Marie, pleine de grâce ; le Seigneur est avec vous ; vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni. Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l’heure de notre mort. Ainsi soit-il.'],
-  ['Je crois en Dieu', 'Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus-Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort et a été enseveli, est descendu aux enfers ; le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d’où il viendra juger les vivants et les morts. Je crois au Saint-Esprit, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Ainsi soit-il.'],
-  ['Je confesse à Dieu', 'Je confesse à Dieu tout-puissant, à la bienheureuse Marie toujours vierge, à saint Michel archange, à saint Jean-Baptiste, aux apôtres saint Pierre et saint Paul, et à tous les saints, que j’ai beaucoup péché, par pensées, par paroles et par actions. C’est ma faute, c’est ma faute, c’est ma très grande faute. C’est pourquoi je supplie la bienheureuse Marie toujours vierge, saint Michel archange, saint Jean-Baptiste, les apôtres saint Pierre et saint Paul, et tous les saints, de prier pour moi le Seigneur notre Dieu. Ainsi soit-il.'],
-  ['Invocations', 'Sainte Marie, Mère de Dieu, priez pour nous.\nSaint Joseph, priez pour nous.\nMon bon ange gardien, priez pour moi.\nSaint patron, priez pour moi.'],
-  ['Signe de croix', 'Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il.']
-];
+const PRAYER = [ [ "Signe de croix", "Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il." ], [ "Présence de Dieu", "Mettons-nous en la présence de Dieu et adorons-le." ], [ "Acte de foi", "Mon Dieu, je crois fermement toutes les vérités que vous avez révélées et que vous nous enseignez par votre Église, parce que vous ne pouvez ni vous tromper ni nous tromper." ], [ "Acte d’espérance", "Mon Dieu, j’espère avec une ferme confiance que vous me donnerez, par les mérites de Jésus-Christ, votre grâce en ce monde et, si j’observe vos commandements, le bonheur éternel dans l’autre, parce que vous l’avez promis et que vous êtes fidèle dans vos promesses." ], [ "Acte de charité", "Mon Dieu, je vous aime de tout mon cœur et plus que toutes choses, parce que vous êtes infiniment bon et infiniment aimable, et j’aime mon prochain comme moi-même pour l’amour de vous." ], [ "Remerciement et offrande", "Mon Dieu, je vous remercie très humblement de toutes les grâces que vous m’avez faites jusqu’ici. C’est encore par un effet de votre bonté que je vois ce jour ; je veux aussi l’employer uniquement à vous servir. Je vous en consacre toutes les pensées, les paroles, les actions et les peines. Bénissez-les, Seigneur, afin qu’il n’y en ait aucune qui ne soit animée de votre amour, et qui ne tende à votre plus grande gloire." ], [ "Résolution et demande de grâces", "Adorable Jésus, divin modèle de la perfection à laquelle nous devons aspirer, je vais m’appliquer autant que je le pourrai, à me rendre semblable à vous : doux, humble, obéissant, chaste, zélé, patient, charitable et résigné comme vous ; et je ferai particulièrement tous mes efforts, pour ne pas retomber aujourd’hui, dans les fautes que je commets si souvent. et dont je souhaite sincèrement me corriger.\n\nMon Dieu, vous connaissez ma faiblesse. Je ne puis rien sans le secours de votre grâce. Ne me la refusez pas, Ô mon Dieu, proportionnez-la à mes besoins ; donnez-moi assez de force, pour éviter tout le mal que vous défendez, pour pratiquer tout le bien que vous attendez de moi, et pour souffrir patiemment toutes les peines qu’il vous plaira de m’envoyer." ], [ "Notre Père", "Notre Père, qui êtes aux cieux, que votre nom soit sanctifié, que votre règne arrive, que votre volonté soit faite sur la terre comme au ciel. Donnez-nous aujourd’hui notre pain de chaque jour. Pardonnez-nous nos offenses, comme nous pardonnons à ceux qui nous ont offensés. Et ne nous laissez pas succomber à la tentation, mais délivrez-nous du mal. Ainsi soit-il." ], [ "Je vous salue Marie", "Je vous salue, Marie, pleine de grâce ; le Seigneur est avec vous ; vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni. Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l’heure de notre mort. Ainsi soit-il." ], [ "Je crois en Dieu", "Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus-Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort et a été enseveli, est descendu aux enfers ; le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d’où il viendra juger les vivants et les morts. Je crois au Saint-Esprit, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Ainsi soit-il." ], [ "Je confesse à Dieu", "Je confesse à Dieu tout-puissant, à la bienheureuse Marie toujours vierge, à saint Michel archange, à saint Jean-Baptiste, aux apôtres saint Pierre et saint Paul, et à tous les saints, que j’ai beaucoup péché, par pensées, par paroles et par actions. C’est ma faute, c’est ma faute, c’est ma très grande faute. C’est pourquoi je supplie la bienheureuse Marie toujours vierge, saint Michel archange, saint Jean-Baptiste, les apôtres saint Pierre et saint Paul, et tous les saints, de prier pour moi le Seigneur notre Dieu. Ainsi soit-il." ], [ "Invocations", "Sainte Vierge, Mère de Dieu, ma Mère et ma Patronne, je me mets sous votre protection, et je mets toute ma confiance en votre miséricorde. Soyez, ô Mère de bonté, mon refuge dans mes besoins, ma consolation, dans mes peines, et mon avocate auprès de votre adorable Fils, aujourd’hui, tous les jours de ma vie, et particulièrement à l’heure de ma mort.\n\nTrès saint patriarche saint Joseph, par cette sollicitude pleine d’amour avec laquelle vous vous êtes occupé en ce monde de Jésus et de Marie, daignez veiller sur notre existence jusqu’au dernier soupir.\n\nAnge du ciel, mon fidèle et charitable guide, obtenez-moi d’être si docile à vos inspirations, et de régler si bien mes pas, que je ne m’écarte en rien de la voie des commandements de mon Dieu.\n\nGrand Saint, dont j’ai l’honneur de porter le nom, protégez-moi, priez pour moi, afin que je puisse servir Dieu, comme vous, sur la terre, et le glorifier éternellement avec vous dans le ciel." ], [ "Signe de croix", "Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il !" ] ];
 const TICKETS = 'https://drive.google.com/drive/folders/1iaAWC_fBAxobwoJlvw_n3Dt6KSQ7lIBH';
 const POSTER = ['Je ne me suis pas fait seul.', "Ce que j'ai reçu, je le transmettrai.", "Je n'enfouirai pas mes talents.", "L'aîné montre le chemin.", "Mieux vaut l'épreuve que l'abri."];
 const QUOTES = [
@@ -46,6 +32,54 @@ const QUOTES = [
   ["Celui qui est fidèle dans les petites choses l'est aussi dans les grandes.", 'Luc 16, 10'],
   ["Le temps est court, l'art est long.", 'Hippocrate']
 ];
+
+/* ---------- gamification : voyage, grades, compteurs, sceaux ---------- */
+const SEALS = { 'Sommeil': ['La Vigie', '☾'], 'Cuisine': ['Le Coq de bord', '♨'], 'Sport': ['Le Gabier', '⚓'], 'Code de la route': ['Le Pilote', '✠'],
+  'DEC — écrits du 4 mai': ['Le Maître des comptes', '⚖'], 'Russe': ['L’Ours blanc', '❄'], 'Lecture': ['La Bibliothèque', '❦'], 'Pradal': ['La Terre des pères', '⚘'],
+  'NPT': ['Le Comté de Nice', '✦'], 'Court-métrage': ['La Lanterne magique', '✺'], 'Immobilier': ['La Pierre d’angle', '▣'] };
+const GENERIC = [['L’Étoile du Nord', '✶'], ['La Boussole', '✧'], ['L’Ancre', '⚓'], ['Le Phare', '✹'], ['La Rose des vents', '✵'], ['Le Sextant', '◬'], ['La Couronne', '♛'], ['Le Lion', '♌']];
+function sealFor(name) { if (SEALS[name]) return SEALS[name]; let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) | 0; return GENERIC[Math.abs(h) % GENERIC.length]; }
+const GRADES = [[0, 'Mousse'], [.5, 'Matelot'], [.65, 'Timonier'], [.8, 'Lieutenant'], [.9, 'Capitaine']];
+const PORTS = [[0, 'Nice'], [60, 'Villefranche'], [150, 'Gênes'], [300, 'Livourne'], [500, 'Naples'], [750, 'Messine'], [1050, 'La Valette'], [1400, 'Le Pirée'], [1800, 'Rhodes'], [2300, 'Alexandrie'], [2900, 'Constantinople'], [3600, 'Jérusalem']];
+const MARKS = [10, 25, 50, 100, 200, 365, 500, 1000];
+const FLOOR = 4; // cases pour qu'un jour soit tenu
+const startKey = () => (S.created || new Date().toISOString()).slice(0, 10);
+const nChecks = k => Object.values(S.checks[k] || {}).filter(Boolean).length;
+const held = k => nChecks(k) >= FLOOR;
+function chain() { // « jamais deux jours de suite » : jours écoulés depuis le dernier double manquement
+  const st = startKey(); let n = 0, miss = 0;
+  for (let d = addD(new Date(), -1); key(d) >= st; d = addD(d, -1)) {
+    if (held(key(d))) { miss = 0; n++; } else if (++miss >= 2) { n--; break; } else n++;
+  }
+  return { n: Math.max(0, n) + (held(today()) ? 1 : 0) };
+}
+function regularity(days) {
+  const st = startKey(), t = today(); let kept = 0, tot = 0;
+  for (let i = 1; i <= days; i++) { const k = key(addD(new Date(), -i)); if (k < st) break; tot++; if (held(k)) kept++; }
+  if (held(t)) { kept++; tot++; }
+  return { kept, tot, rate: tot ? kept / Math.max(tot, 7) : 0 };
+}
+function grade() { const r = regularity(28); let g = GRADES[0]; GRADES.forEach(x => { if (r.rate >= x[0]) g = x; }); const i = GRADES.indexOf(g), nx = GRADES[i + 1]; return { name: g[1], r, next: nx ? nx[1] : null, need: nx ? Math.round(nx[0] * 100) : null }; }
+function miles() {
+  let m = 0; Object.keys(S.checks).forEach(k => m += nChecks(k) * 5 + (held(k) ? 10 : 0));
+  m += S.tasks.filter(t => t.done).length * 3; S.projects.forEach(p => p.steps.forEach(s => { if (s.done) m += 8; })); m += (S.log || []).length * 2;
+  return m;
+}
+function port(m) { let i = 0; PORTS.forEach((p, j) => { if (m >= p[0]) i = j; }); return { here: PORTS[i], next: PORTS[i + 1] }; }
+function counters() { const c = {}; S.habits.forEach(h => c[h.id] = 0); Object.values(S.checks).forEach(d => Object.keys(d).forEach(k => { if (d[k] && k in c) c[k]++; })); return c; }
+function word(h) { return { lever: 'levers à 7 h', priere: 'prières du matin', sport: 'sorties sport ou balade', courses: 'courses faites', cuisine: 'jours cuisinés', arret: 'arrêts à 22 h 30' }[h.id] || h.label.toLowerCase(); }
+function promises() { // engagements datés envers moi-même sur 28 jours
+  const lim = key(addD(new Date(), -28)), t = today(); let kept = 0, late = 0, open = 0;
+  S.tasks.filter(x => x.due && x.due >= lim && x.due < t).forEach(x => { if (x.done && (x.doneAt || '').slice(0, 10) <= x.due) kept++; else if (x.done) late++; else open++; });
+  return { kept, late, open };
+}
+function awardSeals() { // sceaux d'habitude, attribués automatiquement aux paliers
+  const c = counters(); let got = [];
+  S.habits.forEach(h => MARKS.forEach(m => { const id = 'h:' + h.id + ':' + m; if (c[h.id] >= m && !S.seals.some(z => z.id === id)) { const z = { id, name: m + ' ' + word(h), glyph: String(m), at: new Date().toISOString() }; S.seals.push(z); got.push(z); } }));
+  const ch = chain().n; [7, 30, 100, 365].forEach(m => { const id = 'c:' + m; if (ch >= m && !S.seals.some(z => z.id === id)) { const z = { id, name: m + ' jours de cap tenu', glyph: '✠', at: new Date().toISOString() }; S.seals.push(z); got.push(z); } });
+  return got;
+}
+const wax = (g, on, big) => `<span class="wax${on ? '' : ' off'}${big ? ' big' : ''}">${esc(g)}</span>`;
 function seed() {
   const n = new Date().toISOString(), s = (title, done) => ({ id: uid(), title, done: !!done, created: n, touched: n });
   const P = (name, obj, sert, steps, status, wake) => ({ id: uid(), name, obj, sert, status: status || 'actif', wake: wake || null, created: n, steps: steps.map(t => typeof t === 'string' ? s(t) : s(t[0], t[1])) });
@@ -80,7 +114,10 @@ let S;
 try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) { S = null; }
 if (!S || S.v !== 1) S = seed();
 if (S.habits.some(h => h.id === 'sortie')) S.habits = HABITS.map(h => Object.assign({}, h));
-if (!S.prayer) S.prayer = PRAYER;
+if (!S.prayer || (S.prayerV || 1) < 2) { S.prayer = PRAYER; S.prayerV = 2; }
+if (!S.news) S.news = [];
+if (!S.seals) S.seals = [];
+S.projects.forEach(p => { if (!p.seal) p.seal = sealFor(p.name); });
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
 save();
 
@@ -202,14 +239,14 @@ async function sync(manual) {
       if (S.imported[ext]) { const x = S.shop.find(z => z.ext === ext); if (x && !x.done) Object.assign(x, { name: r.article, qty: r.quantite || '', aisle: r.rayon || '', price: r.prix || '', note: r.note || '', day: r.jour || null }); continue; }
       S.imported[ext] = 1; if (r.jour && r.jour < old) continue;
       S.shop.push({ id: uid(), ext, name: r.article, qty: r.quantite || r['quantité'] || '', aisle: r.rayon || '', price: r.prix || '', note: r.note || '', day: r.jour || null, done: false });
-      added++;
+      added++; S.news.push({ k: 'Courses', t: r.article + (r.quantite ? ' · ' + r.quantite : ''), d: r.jour || '' });
     }
     if (rowsC.length) S.shop = S.shop.filter(x => !x.ext || x.done || seen.has(x.ext));
     for (const r of await fetchTab(id, 'Taches').catch(() => [])) {
       const ext = 't:' + (r.id || r.titre); if (!r.titre || S.imported[ext]) continue;
       S.imported[ext] = 1; const n = new Date().toISOString();
       const t = { id: uid(), ext, title: r.titre, due: r.date || null, remindAt: r.date && r.heure ? r.date + 'T' + r.heure.replace('h', ':').padStart(5, '0') : null, mode: r.mode || 'sonnerie', note: r.note || '', done: false, created: n, touched: n, src: 'claude' };
-      S.tasks.push(t); scheduleTask(t); added++;
+      S.tasks.push(t); scheduleTask(t); added++; S.news.push({ k: 'Tâche', t: r.titre, d: r.date || '' });
     }
     S.lastSync = new Date().toISOString();
     if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
@@ -231,6 +268,7 @@ function vToday() {
   const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
   return `
   <div class="muse">${ROSE}<div><div class="line">${esc(POSTER[doy % POSTER.length])}</div><q>${esc(q[0])}</q><cite>${esc(q[1])}</cite></div></div>
+  ${capBanner()}
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
     <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
   <section class="sec"><div class="sec-h">À faire</div>
@@ -238,6 +276,31 @@ function vToday() {
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
     ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)} · sert : ${esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>
   <a class="link-row" href="#courses"><span>Courses du jour</span><b>${shopN} article${shopN > 1 ? 's' : ''}</b></a>`;
+}
+function capBanner() {
+  const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();
+  return `<a class="cap" href="#bord"><div class="cap-l"><span class="lbl">${esc(g.name)}</span><b>${c.n} jour${c.n > 1 ? 's' : ''} de cap</b><span class="sub">${held(t) ? 'Jour tenu ✓' : 'Encore ' + (FLOOR - nChecks(t)) + ' case' + (FLOOR - nChecks(t) > 1 ? 's' : '') + ' pour tenir le jour'}</span></div>
+  <div class="cap-r"><span class="sub">${esc(p.here[1])}${p.next ? ' → ' + esc(p.next[1]) : ''}</span><div class="bar"><i style="width:${pct}%"></i></div><span class="sub">${m} milles</span></div></a>`;
+}
+function vBord() {
+  const g = grade(), c = chain(), m = miles(), p = port(m), cnt = counters(), pr = promises(), r7 = regularity(7);
+  const hab = S.habits.map(h => { let k7 = 0; for (let i = 0; i < 7; i++) { if ((S.checks[key(addD(new Date(), -i))] || {})[h.id]) k7++; } const nx = MARKS.find(x => x > cnt[h.id]); return `<div class="card"><div class="row"><div class="grow"><span class="t">${esc(h.label)}</span><span class="sub">${cnt[h.id]} ${esc(word(h))} · ${k7}/7 cette semaine${nx ? ' · prochain sceau à ' + nx : ''}</span></div></div><div class="bar"><i style="width:${Math.round(k7 / 7 * 100)}%"></i></div></div>`; }).join('');
+  const projs = S.projects.filter(x => x.status !== 'archive' || x.sealed);
+  return `<section class="sec"><div class="sec-h">Grade<small>régularité sur 28 jours</small></div>
+  <div class="card"><span class="t" style="font-family:Cinzel,serif;font-size:22px">${esc(g.name)}</span><span class="sub">${g.r.kept} jour${g.r.kept > 1 ? 's' : ''} tenu${g.r.kept > 1 ? 's' : ''} sur ${Math.max(g.r.tot, 7)} comptés (${Math.round(g.r.rate * 100)} %)${g.next ? ' · ' + esc(g.next) + ' à ' + g.need + ' %' : ''}</span>
+  <span class="sub">Un jour est tenu avec ${FLOOR} fondations cochées. Le grade suit ta régularité : il monte et descend avec elle.</span></div></section>
+  <section class="sec"><div class="sec-h">Cap<small>jamais deux jours de suite</small></div>
+  <div class="card"><span class="t">${c.n} jour${c.n > 1 ? 's' : ''} sans deux manquements d’affilée</span><span class="sub">Un jour raté ne casse rien. Deux de suite remettent le compteur à zéro. Cette semaine : ${r7.kept} jour${r7.kept > 1 ? 's' : ''} tenu${r7.kept > 1 ? 's' : ''}.</span></div></section>
+  <section class="sec"><div class="sec-h">Voyage<small>${m} milles</small></div>
+  <div class="voy">${PORTS.map(x => `<span class="${m >= x[0] ? 'on' : ''}">${esc(x[1])}</span>`).join('<i></i>')}</div>
+  <span class="sub">${p.next ? 'Prochain port : ' + esc(p.next[1]) + ', dans ' + (p.next[0] - m) + ' milles.' : 'Terre sainte atteinte.'} Les milles ne se perdent jamais.</span></section>
+  <section class="sec"><div class="sec-h">Engagements envers moi-même<small>28 jours</small></div>
+  <div class="card"><span class="t">Parole tenue : ${pr.kept} sur ${pr.kept + pr.late + pr.open}</span><span class="sub">Tâches datées faites à temps : ${pr.kept} · en retard : ${pr.late} · jamais faites : ${pr.open}</span></div>
+  ${hab}</section>
+  <section class="sec"><div class="sec-h">Sceaux<small>${S.seals.length} gagné${S.seals.length > 1 ? 's' : ''}</small></div>
+  <div class="seals">${projs.map(x => `<div class="seal">${wax(x.seal[1], x.sealed, true)}<span>${esc(x.seal[0])}</span><small>${x.sealed ? 'Scellé le ' + esc(frDay(x.sealed.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })) : esc(x.name)}</small></div>`).join('')}
+  ${S.seals.map(z => `<div class="seal">${wax(z.glyph, true, true)}<span>${esc(z.name)}</span><small>${esc(frDay(z.at.slice(0, 10), { day: 'numeric', month: 'short' }))}</small></div>`).join('')}</div>
+  <span class="sub">Chaque objectif a son sceau, gagné quand tu le déclares accompli. Les paliers des fondations (10, 25, 50, 100…) en donnent d’autres.</span></section>`;
 }
 function taskRow(x) {
   const late = x.due && x.due < today() && !x.done;
@@ -270,13 +333,13 @@ function vProjets() {
 }
 function projCard(p) {
   const s = nextStep(p), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
-  return `<div class="proj" id="p-${p.id}"><div class="row"><div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="sub">sert : ${esc(p.sert)}</span></div><span class="sub">${done}/${p.steps.length}</span></div>
+  return `<div class="proj" id="p-${p.id}"><div class="row">${wax(p.seal[1], false)}<div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="sub">sert : ${esc(p.sert)}</span></div><span class="sub">${done}/${p.steps.length}</span></div>
   <div class="bar"><i style="width:${p.steps.length ? Math.round(done / p.steps.length * 100) : 0}%"></i></div>
   ${s ? `<div class="next"><span class="lbl">Prochaine étape</span><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span></div></div></div>` : '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>'}
   <button class="btn small" data-open="${p.id}">${open ? 'Replier' : 'Voir l’arborescence'}</button>
   ${open ? `<div class="tree">${p.steps.map(x => `<div class="row${x.done ? ' done' : ''}"><button class="chk" data-step="${p.id}|${x.id}" aria-label="Basculer"><span class="box${x.done ? ' on' : ''}"></span></button><span class="t" style="font-weight:400;font-size:15px">${esc(x.title)}</span><button class="chip" data-delstep="${p.id}|${x.id}" aria-label="Supprimer l’étape">×</button></div>`).join('')}</div>
   <form class="btns" data-addstep="${p.id}"><input name="s" placeholder="Ajouter une étape" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
-  <div class="btns"><button class="btn small" data-sleep="${p.id}">Mettre en sommeil</button><button class="btn small" data-archive="${p.id}">Archiver</button></div>` : ''}</div>`;
+  <div class="btns"><button class="btn small" data-sleep="${p.id}">Mettre en sommeil</button><button class="btn small" data-accompli="${p.id}">Accompli : apposer le sceau</button><button class="btn small" data-archive="${p.id}">Archiver</button></div>` : ''}</div>`;
 }
 let openProj = null;
 function vSommeil() {
@@ -305,7 +368,7 @@ function vReglages() {
   return `<label class="f">Identifiant du tableur de Claude<input id="sheetId" value="${esc(S.settings.sheetId)}" placeholder="Collé depuis l'adresse du tableur"></label>
   <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
   <button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
-  ${native ? `<div class="btns">${Object.entries(MODES).map(([k, v]) => `<button class="btn small" data-testnotif="${k}">Tester : ${v}</button>`).join('')}<button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
+  ${native ? `<div class="btns"><button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
   <div class="sec-h">Sauvegarde</div>
   <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
   <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
@@ -313,7 +376,7 @@ function vReglages() {
 }
 
 /* ---------- rendu et navigation ---------- */
-const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Courses', vCourses], reglages: ['Réglages', vReglages] };
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Courses', vCourses], bord: ['Livre de bord', vBord], reglages: ['Réglages', vReglages] };
 function route() { const r = (location.hash || '#aujourdhui').slice(1); return ROUTES[r] ? r : 'aujourdhui'; }
 function render() {
   const r = route(), [title, fn] = ROUTES[r];
@@ -323,7 +386,7 @@ function render() {
   $('#view').innerHTML = fn();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
   const n = triCount(); $('#triCount').textContent = n ? '· ' + n : '';
-  const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' ajout' + (S.unseen > 1 ? 's' : '');
+  const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' de Claude';
   $('#fab').hidden = r === 'reglages';
   if (r === 'trier') bindSwipe();
   if (r === 'reglages') loadVersion();
@@ -372,10 +435,10 @@ function projectSheet(fromInbox) {
     const sel = val('pp'), n = new Date().toISOString(), st = { id: uid(), title: step, done: false, created: n, touched: n };
     if (sel === 'new') {
       const name = val('pn'); if (!name) return toast('Nomme le projet');
-      S.projects.push({ id: uid(), name, obj: val('po') || 'Divers', sert: val('ps') || '—', status: 'actif', wake: null, created: n, steps: [st] });
+      S.projects.push({ id: uid(), name, obj: val('po') || 'Divers', sert: val('ps') || '—', status: 'actif', wake: null, created: n, steps: [st], seal: sealFor(name) }); toast('Nouveau sceau à gagner : ' + sealFor(name)[0]);
     } else { const p = findProj(sel); p.steps.splice(p.steps.findIndex(x => !x.done) < 0 ? p.steps.length : p.steps.findIndex(x => !x.done), 0, st); }
     if (fromInbox) S.inbox = S.inbox.filter(x => x.id !== fromInbox.id);
-    save(); closeSheet(); render(); toast('Rangé dans un projet');
+    save(); closeSheet(); render(); if (sel !== 'new') toast('Rangé dans un projet');
   });
   const tog = () => { $('#pnew').style.display = val('pp') === 'new' ? '' : 'none'; document.getElementById('po').closest('label').style.display = val('pp') === 'new' ? '' : 'none'; document.getElementById('ps').closest('label').style.display = val('pp') === 'new' ? '' : 'none'; };
   $('#pp').addEventListener('change', tog); tog();
@@ -393,10 +456,9 @@ function prayerSheet(memo) {
   openSheet(`<h2>Prière du matin</h2>
   <div class="btns"><button class="btn small" data-do="memo">${memo ? 'Tout afficher' : 'Me tester (texte masqué)'}</button><button class="btn small" data-do="editp">Modifier les textes</button></div>
   <div class="${memo ? 'memo' : ''}" style="display:flex;flex-direction:column;gap:14px">${S.prayer.map(([h, x]) => `<div><div class="dayh">${esc(h)}</div><p class="pt" style="margin:4px 0 0;font-family:Cormorant,serif;font-size:20px;line-height:1.35;white-space:pre-wrap">${esc(x)}</p></div>`).join('')}</div>
-  <p class="sub"><a href="https://laportelatine.org/spiritualite/prieres-et-devotions/prieres-matin-et-soir" target="_blank" rel="noopener">Texte complet sur La Porte Latine</a></p>
   <div class="btns"><button class="btn gold" data-do="prayed">${ck.priere ? 'Faite ✓ (annuler)' : 'Prière faite'}</button><button class="btn" data-do="close">Fermer</button></div>`, a => {
     if (a === 'memo') return prayerSheet(!memo);
-    if (a === 'prayed') { const c = S.checks[t] = S.checks[t] || {}; c.priere = !c.priere; save(); closeSheet(); render(); if (c.priere) toast('Bonne journée'); return; }
+    if (a === 'prayed') { const c = S.checks[t] = S.checks[t] || {}; c.priere = !c.priere; awardSeals(); save(); closeSheet(); render(); if (c.priere) toast('Bonne journée'); return; }
     if (a === 'editp') return openSheet(`<h2>Textes de la prière</h2><p class="sub">Un bloc par partie : une ligne « ## Titre », puis le texte.</p><textarea id="pr" style="min-height:50vh">${esc(S.prayer.map(([h, x]) => '## ' + h + '\n' + x).join('\n\n'))}</textarea><div class="btns"><button class="btn gold" data-do="savep">Enregistrer</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
       const blocks = $('#pr').value.split(/^## /m).map(b => b.trim()).filter(Boolean).map(b => { const i = b.indexOf('\n'); return i < 0 ? [b, ''] : [b.slice(0, i).trim(), b.slice(i + 1).trim()]; });
       if (blocks.length) { S.prayer = blocks; save(); } prayerSheet();
@@ -483,10 +545,10 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-testnotif],[data-exact],[data-export],[data-import],[data-update],[data-point]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli]');
   if (!el) return;
   const ds = el.dataset, t = today();
-  if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; c[ds.habit] = !c[ds.habit]; save(); render(); return; }
+  if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(); save(); render(); if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
   if (ds.task) { const x = findTask(ds.task); x.done = !x.done; x.doneAt = x.done ? new Date().toISOString() : null; touch(x); scheduleTask(x); save(); render(); return; }
   if (ds.step) { const [pid, sid] = ds.step.split('|'), p = findProj(pid), s = p.steps.find(z => z.id === sid); s.done = !s.done; s.doneAt = s.done ? new Date().toISOString() : null; const nx = nextStep(p); if (nx) touch(nx); save(); render(); if (s.done) toast(nx ? 'Suivante : ' + nx.title : 'Projet sans étape restante'); return; }
   if (ds.edit) return taskSheet(findTask(ds.edit));
@@ -495,6 +557,7 @@ document.addEventListener('click', async e => {
   if (ds.block) return unblock(ds.block);
   if ('newproj' in ds) return projectSheet(null);
   if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
+  if (ds.accompli) { const p = findProj(ds.accompli); return openSheet(`<h2>${esc(p.name)} accompli ?</h2><div style="display:flex;gap:14px;align-items:center">${wax(p.seal[1], true, true)}<div><b>Sceau : ${esc(p.seal[0])}</b><p class="sub">Appose-le seulement si l’engagement est vraiment tenu.</p></div></div><label class="f">Nom du sceau<input id="sn" value="${esc(p.seal[0])}"></label><div class="btns"><button class="btn gold" data-do="seal">Apposer le sceau</button><button class="btn" data-do="close">Pas encore</button></div>`, () => { p.seal = [val('sn') || p.seal[0], p.seal[1]]; p.sealed = new Date().toISOString(); p.status = 'archive'; openProj = null; save(); closeSheet(); location.hash = '#bord'; toast('Sceau apposé : ' + p.seal[0]); }); }
   if (ds.archive) { findProj(ds.archive).status = 'archive'; openProj = null; save(); render(); toast('Archivé'); return; }
   if (ds.delstep) { const [pid, sid] = ds.delstep.split('|'), p = findProj(pid); p.steps = p.steps.filter(z => z.id !== sid); save(); render(); return; }
   if (ds.wake) { const p = findProj(ds.wake); p.status = 'actif'; p.wake = null; p.steps.forEach(touch); scheduleWake(p); save(); render(); toast(p.name + ' est réveillé'); return; }
@@ -508,7 +571,6 @@ document.addEventListener('click', async e => {
   if ('clearshop' in ds) { S.shop = S.shop.filter(z => !z.done); save(); render(); return; }
   if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
   if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
-  if ('testnotif' in ds) { const k = ds.testnotif || 'cloche'; await notifyAt(nid('test' + k), 'Compas — ' + MODES[k], 'Test du mode « ' + MODES[k] + ' ».', new Date(Date.now() + 8000), k); toast('Rappel dans 8 secondes : verrouille le téléphone'); return; }
   if ('prayer' in ds) return prayerSheet();
   if ('ticket' in ds) return openSheet(`<h2>Ticket de caisse</h2><p class="sub">Pour que je saisisse tes prix : dans Google Drive, touche « + », puis « Scanner », photographie le ticket et enregistre-le dans le dossier « Compas — tickets de caisse ». Je le lirai le vendredi.</p><div class="btns"><a class="btn gold" href="${TICKETS}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Ouvrir le dossier</a><button class="btn" data-do="close">Fermer</button></div>`);
   if ('exact' in ds) { try { await LN.changeExactNotificationSetting(); } catch (er) { toast('Réglage indisponible sur ce téléphone'); } return; }
@@ -516,7 +578,12 @@ document.addEventListener('click', async e => {
   if ('import' in ds) return openSheet(`<h2>Restaurer</h2><p class="sub">Colle une sauvegarde. Elle remplace les données actuelles.</p><textarea id="imp" autofocus></textarea><div class="btns"><button class="btn gold" data-do="imp">Restaurer</button><button class="btn" data-do="close">Annuler</button></div>`, () => { try { const n = JSON.parse(val('imp')); if (n.v !== 1) throw 0; S = n; save(); closeSheet(); render(); toast('Restauré'); } catch (er) { toast('Sauvegarde illisible'); } });
   if ('update' in ds) return checkUpdate();
 });
-$('#halo').addEventListener('click', () => { S.unseen = 0; save(); render(); toast('Vu'); });
+$('#halo').addEventListener('click', () => {
+  const list = (S.news || []).slice(-Math.max(S.unseen, 1)), g = {};
+  list.forEach(x => (g[x.k] = g[x.k] || []).push(x));
+  openSheet(`<h2>Ajouté par Claude</h2><p class="sub">Ce que Claude a déposé depuis ta dernière visite (courses du tableur, tâches).</p>${Object.keys(g).map(k => `<div class="dayh">${esc(k)} (${g[k].length})</div>${g[k].map(x => `<div class="sub" style="padding:4px 0">${esc(x.t)}${x.d ? ' · ' + esc(frDay(x.d, { weekday: 'short', day: 'numeric', month: 'short' })) : ''}</div>`).join('')}`).join('') || '<p class="sub">Détail indisponible pour les ajouts plus anciens.</p>'}
+  <div class="btns"><button class="btn gold" data-do="seen">Vu</button>${g.Courses ? '<button class="btn" data-do="goshop">Voir les courses</button>' : ''}</div>`, a => { S.unseen = 0; S.news = S.news.slice(-60); save(); closeSheet(); if (a === 'goshop') location.hash = '#courses'; render(); });
+});
 $('#fab').addEventListener('click', captureSheet);
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;

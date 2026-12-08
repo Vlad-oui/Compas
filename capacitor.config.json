@@ -1,0 +1,10 @@
+{
+  "appId": "fr.vladoui.compas",
+  "appName": "Compas",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0b0a0e" },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "LocalNotifications": { "iconColor": "#D8B56A" }
+  }
+}

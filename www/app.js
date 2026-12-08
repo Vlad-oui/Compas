@@ -1,0 +1,490 @@
+/* Compas — application de suivi (V1). Données sur l'appareil (localStorage). */
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const linkify = v => esc(v).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">ouvrir</a>`);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = k => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d); };
+const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const today = () => key(new Date());
+const frDay = (k, o) => parse(k).toLocaleDateString('fr-FR', o || { weekday: 'long', day: 'numeric', month: 'long' });
+const DAY = 864e5, STALE = 7 * DAY;
+const MODES = { sonnerie: 'Sonnerie', cloche: 'Cloche', vibreur: 'Vibreur seul', discret: 'Discret' };
+const AISLE = { 'fruits et légumes': 1, 'boucherie et volaille': 2, 'poissonnerie': 3, 'crèmerie': 4, 'épicerie': 5, 'surgelés': 6, 'hygiène': 7 };
+
+/* ---------- données ---------- */
+const STORE = 'compas.v1';
+const POSTER = ['Je ne me suis pas fait seul.', "Ce que j'ai reçu, je le transmettrai.", "Je n'enfouirai pas mes talents.", "L'aîné montre le chemin.", "Mieux vaut l'épreuve que l'abri."];
+const QUOTES = [
+  ["Ce n'est pas parce que les choses sont difficiles que nous n'osons pas ; c'est parce que nous n'osons pas qu'elles sont difficiles.", 'Sénèque, Lettres à Lucilius'],
+  ["Ce que tu as hérité de tes pères, acquiers-le pour le posséder.", 'Goethe, Faust'],
+  ["J'ai combattu le bon combat, j'ai achevé la course, j'ai gardé la foi.", 'Saint Paul, 2 Timothée 4, 7'],
+  ["Celui qui est fidèle dans les petites choses l'est aussi dans les grandes.", 'Luc 16, 10'],
+  ["Le temps est court, l'art est long.", 'Hippocrate']
+];
+function seed() {
+  const n = new Date().toISOString(), s = (title, done) => ({ id: uid(), title, done: !!done, created: n, touched: n });
+  const P = (name, obj, sert, steps, status, wake) => ({ id: uid(), name, obj, sert, status: status || 'actif', wake: wake || null, created: n, steps: steps.map(t => typeof t === 'string' ? s(t) : s(t[0], t[1])) });
+  return {
+    v: 1, created: n,
+    settings: { sheetId: '', point: true },
+    habits: [
+      { id: 'lever', label: 'Lever à 7 h' }, { id: 'priere', label: 'Prière du matin' },
+      { id: 'sortie', label: 'Sport ou balade, courses, cuisine' }, { id: 'arret', label: 'Arrêt à 22 h 30' }
+    ],
+    checks: {},
+    projects: [
+      P('Sommeil', 'Corps', 'être fiable pour moi-même', [['Régler les alarmes 7 h et 22 h 30', true], 'Choisir un endroit hors de la chambre pour le téléphone', 'Tenir 7 levers à 7 h d’affilée']),
+      P('Cuisine', 'Corps', 'discipline, santé, amour-propre', ['Faire les courses du jour avec la liste', 'Cuisiner midi et soir trois jours d’affilée', 'Noter le repas du samedi dans le Journal']),
+      P('Sport', 'Corps', 'discipline, 90 kg, amour-propre', ['Retourner au Fitness Park lundi', 'Tenir trois séances dans la semaine', 'Me peser une fois par semaine']),
+      P('Code de la route', 'Bonus', 'autonomie → cabinet et Pradal', ['Demander le numéro NEPH sur France Titres', 'Acheter le Code de la route Michelin 2026', 'Faire 20 séries d’entraînement', 'Réserver l’examen']),
+      P('DEC — écrits du 4 mai', 'Expert-comptable', 'cabinet → nourrir les miens → Pradal', ['Vérifier les dates d’inscription 2027', 'S’inscrire avant le 28 février'], 'sommeil', '2027-01-05'),
+      P('Russe', 'Esprit', 'me développer', ['Test de niveau avec Claude'], 'sommeil', null),
+      P('Lecture', 'Esprit', 'me développer', ['Choisir le prochain livre'], 'sommeil', null),
+      P('Pradal', 'Patrimoine', 'transmettre', ['État des lieux des bâtiments avec papa'], 'sommeil', null),
+      P('NPT', 'Engagement', 'servir', ['Reprendre contact avec le bureau'], 'sommeil', null),
+      P('Court-métrage', 'Créatif', 'créer', ['Structure des huit épisodes'], 'sommeil', null),
+      P('Immobilier', 'Patrimoine', 'bâtir', ['Définir l’enveloppe d’achat'], 'sommeil', null)
+    ],
+    tasks: [
+      { id: uid(), title: '8 h 30 : appeler la Dre Teneur (médecin traitant)', due: '2026-12-09', remindAt: '2026-12-09T08:20', mode: 'sonnerie', note: 'Fiche et bouton Appeler : https://maps.google.com/maps?cid=18391890398992215955', done: false, created: n, touched: n },
+      { id: uid(), title: 'Si non : appeler la Dre Guerville (avant 13 h)', due: '2026-12-09', note: 'https://maps.google.com/maps?cid=6454126466594197212', done: false, created: n, touched: n },
+      { id: uid(), title: 'Si non : appeler le Dr Tetart (jeudi 8 h 30)', due: '2026-12-10', note: 'https://maps.google.com/maps?cid=18165231348960455273', done: false, created: n, touched: n }
+    ],
+    inbox: [], envies: [], notes: [], shop: [], imported: {}, unseen: 0, log: []
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) { S = null; }
+if (!S || S.v !== 1) S = seed();
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
+save();
+
+/* ---------- interface de base ---------- */
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 2200); };
+let sheetSubmit = null;
+function openSheet(html, onSubmit) {
+  $('#sheet').innerHTML = html; $('#overlay').hidden = false; sheetSubmit = onSubmit || null;
+  const f = $('#sheet').querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
+}
+function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetSubmit = null; }
+$('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeSheet(); });
+const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+const modeOptions = sel => Object.entries(MODES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
+
+/* ---------- rappels ---------- */
+const Cap = window.Capacitor;
+const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const LN = native ? ((Cap.Plugins && Cap.Plugins.LocalNotifications) || (Cap.registerPlugin && Cap.registerPlugin('LocalNotifications'))) : null;
+const nid = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000 + 1; };
+let permAsked = false;
+async function ensurePerm() {
+  if (!LN) return false;
+  try { let p = await LN.checkPermissions(); if (p.display !== 'granted' && !permAsked) { permAsked = true; p = await LN.requestPermissions(); } return p.display === 'granted'; } catch (e) { return false; }
+}
+async function initNotif() {
+  if (!LN) return;
+  const ch = [
+    { id: 'sonnerie', name: 'Rappels — sonnerie', importance: 5, vibration: true },
+    { id: 'cloche', name: 'Rappels — cloche', importance: 5, sound: 'cloche.wav', vibration: true },
+    { id: 'vibreur', name: 'Rappels — vibreur seul', importance: 4, sound: 'silence.wav', vibration: true },
+    { id: 'discret', name: 'Rappels — discret', importance: 2, vibration: false }
+  ];
+  for (const c of ch) { try { await LN.createChannel(Object.assign({ description: 'Compas', visibility: 1 }, c)); } catch (e) {} }
+  try { LN.addListener('localNotificationActionPerformed', () => { location.hash = '#aujourdhui'; }); } catch (e) {}
+  schedulePoint();
+}
+async function notifyAt(id, title, body, at, mode, repeatsDaily) {
+  if (LN) {
+    if (!(await ensurePerm())) return;
+    try { await LN.cancel({ notifications: [{ id }] }); } catch (e) {}
+    const schedule = repeatsDaily ? { on: { hour: at.getHours(), minute: at.getMinutes() }, allowWhileIdle: true } : { at, allowWhileIdle: true };
+    if (!repeatsDaily && at.getTime() < Date.now()) return;
+    try { await LN.schedule({ notifications: [{ id, title, body, schedule, channelId: mode || 'sonnerie' }] }); } catch (e) { toast('Rappel non programmé'); }
+  } else if ('Notification' in window && !repeatsDaily) {
+    const ms = at.getTime() - Date.now(); if (ms < 0 || ms > 12 * 3600e3) return;
+    if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+    if (Notification.permission === 'granted') setTimeout(() => { try { new Notification(title, { body, icon: 'icon-192.png' }); } catch (e) {} }, ms);
+  }
+}
+async function cancelNotif(id) { if (LN) { try { await LN.cancel({ notifications: [{ id }] }); } catch (e) {} } }
+function scheduleTask(t) {
+  const id = nid(t.id);
+  if (!t.remindAt || t.done) return cancelNotif(id);
+  notifyAt(id, t.title, 'Compas · rappel', new Date(t.remindAt), t.mode);
+}
+function scheduleWake(p) {
+  const id = nid('wake' + p.id);
+  if (p.status !== 'sommeil' || !p.wake) return cancelNotif(id);
+  const at = parse(p.wake); at.setHours(9, 0, 0, 0);
+  notifyAt(id, p.name + ' se réveille', 'Le projet sort de sommeil aujourd’hui.', at, 'cloche');
+}
+function schedulePoint() {
+  const id = nid('point1845');
+  if (!S.settings.point) return cancelNotif(id);
+  const at = new Date(); at.setHours(18, 45, 0, 0);
+  notifyAt(id, 'Point de 18 h 45', 'Cinq minutes pour trier tes notes.', at, 'cloche', true);
+}
+
+/* ---------- logique ---------- */
+const active = () => S.projects.filter(p => p.status === 'actif');
+const nextStep = p => p.steps.find(s => !s.done);
+const age = x => Date.now() - new Date(x.touched || x.created).getTime();
+function staleItems() {
+  const out = [];
+  active().forEach(p => { const s = nextStep(p); if (s && age(s) > STALE) out.push({ kind: 'step', p, s, title: s.title }); });
+  S.tasks.forEach(t => { if (!t.done && age(t) > STALE && (!t.due || t.due < today())) out.push({ kind: 'task', t, title: t.title }); });
+  return out;
+}
+const triCount = () => S.inbox.length + staleItems().length;
+function wakeDue() {
+  const t = today(); let n = 0;
+  S.projects.forEach(p => { if (p.status === 'sommeil' && p.wake && p.wake <= t) { p.status = 'actif'; p.wake = null; p.steps.forEach(s => { s.touched = new Date().toISOString(); }); n++; } });
+  if (n) { save(); toast(n === 1 ? 'Un projet sort de sommeil' : n + ' projets sortent de sommeil'); }
+}
+const touch = x => { x.touched = new Date().toISOString(); };
+const findTask = id => S.tasks.find(t => t.id === id);
+const findProj = id => S.projects.find(p => p.id === id);
+
+/* ---------- synchronisation (tableur publié) ---------- */
+function csv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  const h = (rows.shift() || []).map(x => x.trim().toLowerCase());
+  return rows.filter(r => r.some(x => x.trim())).map(r => Object.fromEntries(h.map((k, i) => [k, (r[i] || '').trim()])));
+}
+async function fetchTab(id, tab) {
+  const r = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return csv(await r.text());
+}
+let syncing = false;
+async function sync(manual) {
+  const id = S.settings.sheetId; if (!id || syncing) { if (manual && !id) toast('Aucun tableur relié (Réglages)'); return; }
+  if (!navigator.onLine) { if (manual) toast('Pas de réseau : la liste locale reste disponible'); return; }
+  syncing = true; let added = 0;
+  try {
+    const old = key(addD(new Date(), -2));
+    for (const r of await fetchTab(id, 'Courses')) {
+      const ext = 'c:' + (r.id || r.jour + r.article); if (!r.article || S.imported[ext]) continue;
+      S.imported[ext] = 1; if (r.jour && r.jour < old) continue;
+      S.shop.push({ id: uid(), ext, name: r.article, qty: r.quantite || r['quantité'] || '', aisle: r.rayon || '', price: r.prix || '', note: r.note || '', day: r.jour || null, done: false });
+      added++;
+    }
+    for (const r of await fetchTab(id, 'Taches').catch(() => [])) {
+      const ext = 't:' + (r.id || r.titre); if (!r.titre || S.imported[ext]) continue;
+      S.imported[ext] = 1; const n = new Date().toISOString();
+      const t = { id: uid(), ext, title: r.titre, due: r.date || null, remindAt: r.date && r.heure ? r.date + 'T' + r.heure.replace('h', ':').padStart(5, '0') : null, mode: r.mode || 'sonnerie', note: r.note || '', done: false, created: n, touched: n, src: 'claude' };
+      S.tasks.push(t); scheduleTask(t); added++;
+    }
+    S.lastSync = new Date().toISOString();
+    if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
+    else if (manual) toast('À jour');
+    save(); render();
+  } catch (e) { if (manual) toast('Synchronisation impossible (' + e.message + ')'); }
+  syncing = false;
+}
+
+/* ---------- vues ---------- */
+const ROSE = '<svg class="rose" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="25" stroke-opacity=".5"/><path d="M32 4 37 27 60 32 37 37 32 60 27 37 4 32 27 27Z"/><path d="M32 18 34 30 46 32 34 34 32 46 30 34 18 32 30 30Z" stroke-opacity=".7"/></svg>';
+function vToday() {
+  const t = today(), doy = Math.floor((parse(t) - parse(t.slice(0, 4) + '-01-01')) / DAY), ck = S.checks[t] || {};
+  const q = QUOTES[doy % QUOTES.length];
+  const due = S.tasks.filter(x => !x.done && x.due && x.due <= t).sort((a, b) => (a.due + (a.remindAt || '')).localeCompare(b.due + (b.remindAt || '')));
+  const loose = S.tasks.filter(x => !x.done && !x.due).slice(0, 3);
+  const doneToday = S.tasks.filter(x => x.done && (x.doneAt || '').slice(0, 10) === t);
+  const steps = active().map(p => [p, nextStep(p)]).filter(([, s]) => s);
+  const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
+  return `
+  <div class="muse">${ROSE}<div><div class="line">${esc(POSTER[doy % POSTER.length])}</div><q>${esc(q[0])}</q><cite>${esc(q[1])}</cite></div></div>
+  <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
+    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" data-habit="${esc(h.id)}" aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}</span></button>`).join('')}</div></section>
+  <section class="sec"><div class="sec-h">À faire</div>
+    ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
+  <section class="sec"><div class="sec-h">Prochaines étapes</div>
+    ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)} · sert : ${esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>
+  <a class="link-row" href="#courses"><span>Courses du jour</span><b>${shopN} article${shopN > 1 ? 's' : ''}</b></a>`;
+}
+function taskRow(x) {
+  const late = x.due && x.due < today() && !x.done;
+  const when = [x.due ? (late ? 'En retard · ' : '') + frDay(x.due, { weekday: 'short', day: 'numeric', month: 'short' }) : '', x.remindAt ? '⏰ ' + x.remindAt.slice(11, 16) + ' · ' + (MODES[x.mode] || 'Sonnerie') : ''].filter(Boolean).join(' · ');
+  return `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-task="${x.id}" aria-label="Tâche faite"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow" data-edit="${x.id}"><span class="t">${esc(x.title)}</span>${when ? `<span class="sub${late ? ' late' : ''}">${esc(when)}</span>` : ''}${x.note ? `<span class="sub">${linkify(x.note)}</span>` : ''}</div></div></div>`;
+}
+function vTri() {
+  const st = staleItems();
+  if (st.length) {
+    const it = st[0];
+    return `<div class="sec-h">Immobile depuis ${Math.floor(age(it.kind === 'step' ? it.s : it.t) / DAY)} jours<small>${st.length} à débloquer</small></div>
+    <div class="tri-card"><p>${esc(it.title)}</p>${it.kind === 'step' ? `<span class="sub">${esc(it.p.name)}</span>` : ''}
+    <span class="sub">Qu'est-ce qui bloque ?</span>
+    <div class="chips">${[['gros', 'Trop gros'], ['manque', 'Il me manque…'], ['flou', 'Flou ou peur'], ['tard', 'Pas maintenant'], ['non', 'Plus voulu']].map(([k, l]) => `<button class="chip" data-block="${k}">${l}</button>`).join('')}</div>
+    <button class="btn small" data-block="ok">En fait, je m'y remets demain</button></div>`;
+  }
+  if (!S.inbox.length) return `<div class="empty"><p>Rien à trier.</p><p class="sub">Note une idée avec le bouton « + » : elle t'attendra ici au point de 18 h 45.</p></div>`;
+  const it = S.inbox[0], n = S.inbox.length, lim = n > 10 ? 5 : n;
+  return `<div class="sec-h">Point de 18 h 45<small>${n > 10 ? 'on en trie 5 sur ' + n : n + ' à trier'}</small></div>
+  <div class="tri-card" id="triCard"><span class="sub">${esc(new Date(it.created).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))}</span><p>${esc(it.text)}</p></div>
+  <span class="sub">Ça demande une action ?</span>
+  <div class="btns3"><button class="btn soft" data-tri="tache">Tâche<small>glisser →</small></button><button class="btn" data-tri="projet">Projet<small>glisser ↑</small></button><button class="btn" data-tri="tard">Plus tard<small>← glisser</small></button></div>
+  <div class="btns"><button class="btn small" data-tri="fait">Fait (moins de 2 min)</button><button class="btn small" data-tri="ref">Garder comme note</button><button class="btn small" data-tri="suppr">Supprimer</button></div>
+  ${lim < n ? `<p class="sub">Garde-fou : au-delà de 10 notes, cinq suffisent ce soir.</p>` : ''}`;
+}
+function vProjets() {
+  const groups = {}; active().forEach(p => (groups[p.obj] = groups[p.obj] || []).push(p));
+  return Object.keys(groups).map(g => `<section class="sec"><div class="sec-h">${esc(g)}</div>${groups[g].map(projCard).join('')}</section>`).join('')
+    + `<button class="btn soft" data-newproj>Nouveau projet</button>`;
+}
+function projCard(p) {
+  const s = nextStep(p), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
+  return `<div class="proj" id="p-${p.id}"><div class="row"><div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="sub">sert : ${esc(p.sert)}</span></div><span class="sub">${done}/${p.steps.length}</span></div>
+  <div class="bar"><i style="width:${p.steps.length ? Math.round(done / p.steps.length * 100) : 0}%"></i></div>
+  ${s ? `<div class="next"><span class="lbl">Prochaine étape</span><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span></div></div></div>` : '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>'}
+  <button class="btn small" data-open="${p.id}">${open ? 'Replier' : 'Voir l’arborescence'}</button>
+  ${open ? `<div class="tree">${p.steps.map(x => `<div class="row${x.done ? ' done' : ''}"><button class="chk" data-step="${p.id}|${x.id}" aria-label="Basculer"><span class="box${x.done ? ' on' : ''}"></span></button><span class="t" style="font-weight:400;font-size:15px">${esc(x.title)}</span><button class="chip" data-delstep="${p.id}|${x.id}" aria-label="Supprimer l’étape">×</button></div>`).join('')}</div>
+  <form class="btns" data-addstep="${p.id}"><input name="s" placeholder="Ajouter une étape" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
+  <div class="btns"><button class="btn small" data-sleep="${p.id}">Mettre en sommeil</button><button class="btn small" data-archive="${p.id}">Archiver</button></div>` : ''}</div>`;
+}
+let openProj = null;
+function vSommeil() {
+  const sl = S.projects.filter(p => p.status === 'sommeil');
+  return `<section class="sec"><div class="sec-h">Projets en sommeil</div>
+  ${sl.map(p => `<div class="card"><div class="row"><div class="grow"><span class="t">${esc(p.name)}</span><span class="sub">${p.wake ? 'Réveil le ' + esc(frDay(p.wake, { day: 'numeric', month: 'long', year: 'numeric' })) : 'Sans date de réveil'} · ${esc(p.obj)}</span></div><button class="btn small" data-wake="${p.id}">Réveiller</button></div><button class="btn small" data-wakedate="${p.id}">${p.wake ? 'Changer la date' : 'Fixer un réveil'}</button></div>`).join('') || '<div class="empty">Aucun projet en sommeil.</div>'}</section>
+  <section class="sec"><div class="sec-h">Envies et plus tard</div>
+  ${S.envies.map(e => `<div class="card"><div class="row"><div class="grow"><span class="t" style="font-weight:400">${esc(e.text)}</span></div><button class="chip" data-retri="${e.id}">Trier</button><button class="chip" data-delenvie="${e.id}" aria-label="Supprimer">×</button></div></div>`).join('') || '<div class="empty">Rien pour l’instant.</div>'}</section>
+  ${S.notes.length ? `<section class="sec"><div class="sec-h">Notes</div>${S.notes.map(e => `<div class="card"><div class="row"><div class="grow"><span style="white-space:pre-wrap">${linkify(e.text)}</span></div><button class="chip" data-delnote="${e.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>` : ''}`;
+}
+function vCourses() {
+  const t = today(), g = {};
+  S.shop.forEach(x => { if (x.done && x.day && x.day < t) return; const k = !x.day ? 'zz' : x.day < t ? '00' : x.day; (g[k] = g[k] || []).push(x); });
+  const name = k => k === 'zz' ? 'Sans date' : k === '00' ? 'Restés d’avant' : k === t ? 'Aujourd’hui' : frDay(k);
+  const ord = (a, b) => (AISLE[(a.aisle || '').toLowerCase()] || 9) - (AISLE[(b.aisle || '').toLowerCase()] || 9) || a.name.localeCompare(b.name);
+  return `${Object.keys(g).sort().map(k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`).join('') || '<div class="empty">Liste vide.</div>'}
+  <form class="btns" data-addshop><input name="a" placeholder="Article et quantité" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
+  <div class="btns"><button class="btn small" data-sync>Synchroniser</button><button class="btn small" data-clearshop>Retirer les articles pris</button></div>
+  <p class="sub">${S.lastSync ? 'Dernière synchronisation : ' + esc(new Date(S.lastSync).toLocaleString('fr-FR')) : 'Pas encore synchronisé.'}</p>`;
+}
+function vReglages() {
+  return `<label class="f">Identifiant du tableur de Claude<input id="sheetId" value="${esc(S.settings.sheetId)}" placeholder="Collé depuis l'adresse du tableur"></label>
+  <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
+  <button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
+  ${native ? `<div class="btns"><button class="btn small" data-testnotif>Tester un rappel dans 10 s</button><button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
+  <div class="sec-h">Sauvegarde</div>
+  <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
+  <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
+  <div class="sec-h">Version</div><p class="sub" id="ver">Compas V1</p><div class="btns"><button class="btn small" data-update>Chercher une mise à jour</button></div>`;
+}
+
+/* ---------- rendu et navigation ---------- */
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Courses', vCourses], reglages: ['Réglages', vReglages] };
+function route() { const r = (location.hash || '#aujourdhui').slice(1); return ROUTES[r] ? r : 'aujourdhui'; }
+function render() {
+  const r = route(), [title, fn] = ROUTES[r];
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#view') && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) { render.later = true; return; }
+  $('#title').textContent = title;
+  $('#kicker').textContent = frDay(today());
+  $('#view').innerHTML = fn();
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
+  const n = triCount(); $('#triCount').textContent = n ? '· ' + n : '';
+  const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' ajout' + (S.unseen > 1 ? 's' : '');
+  $('#fab').hidden = r === 'reglages';
+  if (r === 'trier') bindSwipe();
+  if (r === 'reglages') loadVersion();
+}
+addEventListener('hashchange', () => { render.later = false; render(); scrollTo(0, 0); });
+document.addEventListener('focusout', () => setTimeout(() => { if (render.later && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { render.later = false; render(); } }, 80));
+
+/* ---------- formulaires ---------- */
+function captureSheet() {
+  openSheet(`<h2>Noter</h2><textarea id="cap" autofocus placeholder="Une idée, une envie, un truc à faire…"></textarea>
+  <p class="sub">Pour dicter : le micro du clavier. Tu trieras au point de 18 h 45.</p>
+  <div class="btns"><button class="btn gold" data-do="capture">Noter</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
+    const v = val('cap'); if (!v) return; S.inbox.push({ id: uid(), text: v, created: new Date().toISOString() }); save(); closeSheet(); render(); toast('Noté');
+  });
+}
+function taskSheet(t, fromInbox) {
+  const isNew = !t; t = t || { title: fromInbox ? fromInbox.text : '', due: today(), mode: 'sonnerie' };
+  openSheet(`<h2>${isNew ? 'Nouvelle tâche' : 'Tâche'}</h2>
+  <label class="f">Intitulé<input id="tt" value="${esc(t.title)}" autofocus></label>
+  <label class="f">Date (facultatif)<input id="td" type="date" value="${esc(t.due || '')}"></label>
+  <label class="f">Rappel à (facultatif)<input id="th" type="time" value="${esc(t.remindAt ? t.remindAt.slice(11, 16) : '')}"></label>
+  <label class="f">Façon de sonner<select id="tm">${modeOptions(t.mode || 'sonnerie')}</select></label>
+  <label class="f">Note ou lien<input id="tn" value="${esc(t.note || '')}"></label>
+  <div class="btns"><button class="btn gold" data-do="task">Enregistrer</button>${isNew ? '' : '<button class="btn" data-do="deltask">Supprimer</button>'}<button class="btn" data-do="close">Annuler</button></div>`, a => {
+    if (a === 'deltask') { cancelNotif(nid(t.id)); S.tasks = S.tasks.filter(x => x.id !== t.id); save(); closeSheet(); render(); return; }
+    const title = val('tt'); if (!title) return toast('Il faut un intitulé');
+    const d = val('td') || null, h = val('th');
+    if (h && !d) return toast('Un rappel demande une date');
+    Object.assign(t, { title, due: d, remindAt: d && h ? d + 'T' + h : null, mode: val('tm'), note: val('tn') }); touch(t);
+    if (isNew) { t.id = uid(); t.done = false; t.created = new Date().toISOString(); S.tasks.push(t); }
+    if (fromInbox) S.inbox = S.inbox.filter(x => x.id !== fromInbox.id);
+    scheduleTask(t); save(); closeSheet(); render(); toast(fromInbox ? 'Rangé en tâche' : 'Enregistré');
+  });
+}
+function projectSheet(fromInbox) {
+  const opts = active().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const objs = [...new Set(S.projects.map(p => p.obj))];
+  openSheet(`<h2>Vers un projet</h2>
+  <label class="f">Projet<select id="pp"><option value="new">Nouveau projet…</option>${opts}</select></label>
+  <label class="f" id="pnew">Nom du nouveau projet<input id="pn" value="${esc(fromInbox ? fromInbox.text.slice(0, 60) : '')}"></label>
+  <label class="f">Objectif<input id="po" list="objs" placeholder="Corps, Expert-comptable…"><datalist id="objs">${objs.map(o => `<option value="${esc(o)}">`).join('')}</datalist></label>
+  <label class="f">Il sert à…<input id="ps" placeholder="ex. être fiable pour moi-même"></label>
+  <label class="f">Prochaine étape (obligatoire)<input id="pe" value="${esc(fromInbox ? fromInbox.text : '')}"></label>
+  <div class="btns"><button class="btn gold" data-do="proj">Enregistrer</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
+    const step = val('pe'); if (!step) return toast('Écris la prochaine étape');
+    const sel = val('pp'), n = new Date().toISOString(), st = { id: uid(), title: step, done: false, created: n, touched: n };
+    if (sel === 'new') {
+      const name = val('pn'); if (!name) return toast('Nomme le projet');
+      S.projects.push({ id: uid(), name, obj: val('po') || 'Divers', sert: val('ps') || '—', status: 'actif', wake: null, created: n, steps: [st] });
+    } else { const p = findProj(sel); p.steps.splice(p.steps.findIndex(x => !x.done) < 0 ? p.steps.length : p.steps.findIndex(x => !x.done), 0, st); }
+    if (fromInbox) S.inbox = S.inbox.filter(x => x.id !== fromInbox.id);
+    save(); closeSheet(); render(); toast('Rangé dans un projet');
+  });
+  const tog = () => { $('#pnew').style.display = val('pp') === 'new' ? '' : 'none'; document.getElementById('po').closest('label').style.display = val('pp') === 'new' ? '' : 'none'; document.getElementById('ps').closest('label').style.display = val('pp') === 'new' ? '' : 'none'; };
+  $('#pp').addEventListener('change', tog); tog();
+}
+function sleepSheet(p, after) {
+  openSheet(`<h2>Mettre en sommeil</h2><p class="sub">${esc(p.name)} sort de ta vue. Il se réveillera à la date choisie, avec un rappel.</p>
+  <label class="f">Date de réveil<input id="wd" type="date" value="${key(addD(new Date(), 30))}"></label>
+  <div class="btns"><button class="btn gold" data-do="sleep">Endormir</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
+    p.status = 'sommeil'; p.wake = val('wd') || null; scheduleWake(p); save(); closeSheet(); if (after) after(); render(); toast('En sommeil');
+  });
+}
+
+/* ---------- déblocage ---------- */
+function unblock(kind) {
+  const it = staleItems()[0]; if (!it) return;
+  const obj = it.kind === 'step' ? it.s : it.t;
+  if (kind === 'ok') { touch(obj); save(); render(); return; }
+  if (kind === 'non') {
+    if (it.kind === 'step') { it.p.status = 'archive'; } else { S.tasks = S.tasks.filter(x => x !== it.t); cancelNotif(nid(it.t.id)); }
+    save(); render(); toast('Abandonné, sans regret'); return;
+  }
+  if (kind === 'tard') {
+    if (it.kind === 'step') return sleepSheet(it.p);
+    openSheet(`<h2>Pas maintenant</h2><label class="f">À reprendre le<input id="wd" type="date" value="${key(addD(new Date(), 14))}"></label><div class="btns"><button class="btn gold" data-do="ok">Reporter</button><button class="btn" data-do="close">Annuler</button></div>`, () => { it.t.due = val('wd'); touch(it.t); save(); closeSheet(); render(); });
+    return;
+  }
+  const cfg = {
+    gros: ['Trop gros', 'Découpe en petites étapes, une par ligne. Chacune doit tenir en 25 minutes.', 'textarea'],
+    manque: ['Il me manque…', 'Qu’est-ce qui te manque ? Une tâche « Obtenir : … » passera en premier.', 'input'],
+    flou: ['Flou ou peur', 'En une phrase, ce qui coince. Puis la plus petite action possible, faisable en deux minutes.', 'two']
+  }[kind];
+  openSheet(`<h2>${cfg[0]}</h2><p class="sub">${cfg[1]}</p>${cfg[2] === 'textarea' ? '<textarea id="ub" autofocus></textarea>' : '<input id="ub" autofocus>'}${cfg[2] === 'two' ? '<label class="f">Plus petite action (aujourd’hui)<input id="ub2"></label>' : ''}
+  <div class="btns"><button class="btn gold" data-do="ub">Valider</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
+    const v = val('ub'), n = new Date().toISOString(); if (!v) return;
+    const mk = t => ({ id: uid(), title: t, done: false, created: n, touched: n });
+    if (kind === 'gros') {
+      const lines = v.split('\n').map(x => x.trim()).filter(Boolean);
+      if (it.kind === 'step') { const i = it.p.steps.indexOf(it.s); it.p.steps.splice(i, 1, ...lines.map(mk)); }
+      else { S.projects.push({ id: uid(), name: it.t.title, obj: 'Divers', sert: '—', status: 'actif', wake: null, created: n, steps: lines.map(mk) }); S.tasks = S.tasks.filter(x => x !== it.t); }
+    } else if (kind === 'manque') {
+      if (it.kind === 'step') { const i = it.p.steps.indexOf(it.s); it.p.steps.splice(i, 0, mk('Obtenir : ' + v)); touch(it.s); }
+      else { S.tasks.push(Object.assign(mk('Obtenir : ' + v), { due: today() })); touch(it.t); }
+    } else {
+      S.notes.push({ id: uid(), text: 'Blocage — ' + it.title + ' : ' + v, created: n }); touch(obj);
+      const a = val('ub2'); if (a) S.tasks.push(Object.assign(mk(a), { due: today() }));
+    }
+    save(); closeSheet(); render(); toast('Débloqué');
+  });
+}
+
+/* ---------- gestes de tri ---------- */
+function bindSwipe() {
+  const c = $('#triCard'); if (!c) return;
+  let x0 = 0, y0 = 0, on = false;
+  c.addEventListener('pointerdown', e => { on = true; x0 = e.clientX; y0 = e.clientY; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (on) c.style.transform = `translate(${e.clientX - x0}px,${Math.min(0, e.clientY - y0)}px) rotate(${(e.clientX - x0) / 30}deg)`; });
+  const end = e => { if (!on) return; on = false; const dx = e.clientX - x0, dy = e.clientY - y0; c.style.transform = '';
+    if (dx > 90) triAction('tache'); else if (dx < -90) triAction('tard'); else if (dy < -90) triAction('projet'); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { on = false; c.style.transform = ''; });
+}
+function triAction(a) {
+  const it = S.inbox[0]; if (!it) return;
+  const drop = () => { S.inbox.shift(); save(); render(); };
+  if (a === 'tache') return taskSheet(null, it);
+  if (a === 'projet') return projectSheet(it);
+  if (a === 'tard') { S.envies.push({ id: uid(), text: it.text, created: new Date().toISOString() }); drop(); toast('Plus tard'); }
+  if (a === 'ref') { S.notes.push({ id: uid(), text: it.text, created: new Date().toISOString() }); drop(); toast('Gardé comme note'); }
+  if (a === 'fait') { S.log.push({ t: it.text, at: new Date().toISOString() }); drop(); toast('Fait'); }
+  if (a === 'suppr') { drop(); toast('Supprimé'); }
+}
+
+/* ---------- version ---------- */
+async function loadVersion() {
+  try { const b = await (await fetch('build.json', { cache: 'no-store' })).json(); const e = $('#ver'); if (e) e.textContent = 'Compas V1 · version ' + b.build; window.__build = b.build; } catch (e) {}
+}
+async function checkUpdate() {
+  try {
+    const r = await (await fetch('https://api.github.com/repos/Vlad-oui/compas/releases/latest', { cache: 'no-store' })).json();
+    const n = parseInt(String(r.tag_name || '').replace(/\D/g, ''), 10), cur = window.__build || 0;
+    const apk = (r.assets || []).find(a => /\.apk$/.test(a.name));
+    if (n > cur && apk) openSheet(`<h2>Mise à jour disponible</h2><p class="sub">Version ${n}. Télécharge le fichier puis ouvre-le : il remplace l'application en gardant tes données.</p><div class="btns"><a class="btn gold" href="${esc(apk.browser_download_url)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Télécharger</a><button class="btn" data-do="close">Plus tard</button></div>`);
+    else toast('Tu as la dernière version');
+  } catch (e) { toast('Vérification impossible'); }
+}
+
+/* ---------- clics ---------- */
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-do]');
+  if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
+  if (e.target.closest('a[target]')) return;
+  const el = e.target.closest('[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-testnotif],[data-exact],[data-export],[data-import],[data-update],[data-point]');
+  if (!el) return;
+  const ds = el.dataset, t = today();
+  if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; c[ds.habit] = !c[ds.habit]; save(); render(); return; }
+  if (ds.task) { const x = findTask(ds.task); x.done = !x.done; x.doneAt = x.done ? new Date().toISOString() : null; touch(x); scheduleTask(x); save(); render(); return; }
+  if (ds.step) { const [pid, sid] = ds.step.split('|'), p = findProj(pid), s = p.steps.find(z => z.id === sid); s.done = !s.done; s.doneAt = s.done ? new Date().toISOString() : null; const nx = nextStep(p); if (nx) touch(nx); save(); render(); if (s.done) toast(nx ? 'Suivante : ' + nx.title : 'Projet sans étape restante'); return; }
+  if (ds.edit) return taskSheet(findTask(ds.edit));
+  if (ds.open) { openProj = openProj === ds.open ? null : ds.open; if (route() !== 'projets') location.hash = '#projets'; else render(); return; }
+  if (ds.tri) return triAction(ds.tri);
+  if (ds.block) return unblock(ds.block);
+  if ('newproj' in ds) return projectSheet(null);
+  if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
+  if (ds.archive) { findProj(ds.archive).status = 'archive'; openProj = null; save(); render(); toast('Archivé'); return; }
+  if (ds.delstep) { const [pid, sid] = ds.delstep.split('|'), p = findProj(pid); p.steps = p.steps.filter(z => z.id !== sid); save(); render(); return; }
+  if (ds.wake) { const p = findProj(ds.wake); p.status = 'actif'; p.wake = null; p.steps.forEach(touch); scheduleWake(p); save(); render(); toast(p.name + ' est réveillé'); return; }
+  if (ds.wakedate) return sleepSheet(findProj(ds.wakedate));
+  if (ds.retri) { const i = S.envies.findIndex(z => z.id === ds.retri); S.inbox.push({ id: uid(), text: S.envies[i].text, created: new Date().toISOString() }); S.envies.splice(i, 1); save(); render(); toast('Renvoyé au tri'); return; }
+  if (ds.delenvie) { S.envies = S.envies.filter(z => z.id !== ds.delenvie); save(); render(); return; }
+  if (ds.delnote) { S.notes = S.notes.filter(z => z.id !== ds.delnote); save(); render(); return; }
+  if (ds.shop) { const x = S.shop.find(z => z.id === ds.shop); x.done = !x.done; save(); render(); return; }
+  if (ds.delshop) { S.shop = S.shop.filter(z => z.id !== ds.delshop); save(); render(); return; }
+  if ('sync' in ds) return sync(true);
+  if ('clearshop' in ds) { S.shop = S.shop.filter(z => !z.done); save(); render(); return; }
+  if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
+  if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
+  if ('testnotif' in ds) { await notifyAt(nid('test'), 'Compas', 'Le rappel fonctionne.', new Date(Date.now() + 10000), 'cloche'); toast('Rappel dans 10 secondes'); return; }
+  if ('exact' in ds) { try { await LN.changeExactNotificationSetting(); } catch (er) { toast('Réglage indisponible sur ce téléphone'); } return; }
+  if ('export' in ds) { const txt = JSON.stringify(S); try { await navigator.clipboard.writeText(txt); toast('Sauvegarde copiée'); } catch (er) { openSheet(`<h2>Sauvegarde</h2><textarea readonly>${esc(txt)}</textarea><button class="btn" data-do="close">Fermer</button>`); } return; }
+  if ('import' in ds) return openSheet(`<h2>Restaurer</h2><p class="sub">Colle une sauvegarde. Elle remplace les données actuelles.</p><textarea id="imp" autofocus></textarea><div class="btns"><button class="btn gold" data-do="imp">Restaurer</button><button class="btn" data-do="close">Annuler</button></div>`, () => { try { const n = JSON.parse(val('imp')); if (n.v !== 1) throw 0; S = n; save(); closeSheet(); render(); toast('Restauré'); } catch (er) { toast('Sauvegarde illisible'); } });
+  if ('update' in ds) return checkUpdate();
+});
+$('#halo').addEventListener('click', () => { S.unseen = 0; save(); render(); toast('Vu'); });
+$('#fab').addEventListener('click', captureSheet);
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.dataset.addstep) { const v = f.s.value.trim(); if (!v) return; const p = findProj(f.dataset.addstep), n = new Date().toISOString(); p.steps.push({ id: uid(), title: v, done: false, created: n, touched: n }); save(); f.s.value = ''; f.s.blur(); render(); }
+  if ('addshop' in f.dataset) { const v = f.a.value.trim(); if (!v) return; S.shop.push({ id: uid(), name: v, qty: '', aisle: '', day: today(), done: false }); save(); f.a.value = ''; f.a.blur(); render(); }
+});
+
+/* ---------- démarrage ---------- */
+wakeDue();
+render();
+initNotif();
+S.tasks.forEach(t => { if (t.remindAt && !t.done) scheduleTask(t); });
+S.projects.forEach(scheduleWake);
+sync(false);
+addEventListener('online', () => sync(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); } });
+if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

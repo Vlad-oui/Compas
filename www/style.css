@@ -87,3 +87,6 @@ textarea{min-height:110px;resize:vertical}
 .dayh{font-family:Cinzel,serif;font-size:12px;letter-spacing:.06em;color:var(--gold);margin-top:6px}
 @media(min-width:900px){body{padding-bottom:40px}.tabs{top:0;bottom:auto;left:auto;width:96px;height:100vh;grid-template-columns:1fr;grid-auto-rows:84px;border-top:0;border-left:1px solid rgba(216,181,106,.35)}.fab{bottom:28px;right:124px}main,.top{max-width:900px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.memo .pt{filter:blur(7px);cursor:pointer;transition:filter .2s}.memo .pt.show{filter:none}
+details>summary::-webkit-details-marker{display:none}

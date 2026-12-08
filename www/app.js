@@ -17,6 +17,27 @@ const AISLE = { 'fruits et légumes': 1, 'boucherie et volaille': 2, 'poissonner
 
 /* ---------- données ---------- */
 const STORE = 'compas.v1';
+const HABITS = [
+  { id: 'lever', label: 'Lever à 7 h' }, { id: 'priere', label: 'Prière du matin', prayer: true },
+  { id: 'sport', label: 'Sport ou balade', hint: 'Sport lundi, mercredi, vendredi' }, { id: 'courses', label: 'Courses du jour' },
+  { id: 'cuisine', label: 'Cuisine midi et soir' }, { id: 'arret', label: 'Arrêt à 22 h 30' }
+];
+const PRAYER = [
+  ['Signe de croix', 'Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il.'],
+  ['Présence de Dieu', 'Mettons-nous en la présence de Dieu et adorons-le.'],
+  ['Acte de foi', 'Mon Dieu, je crois fermement toutes les vérités que vous avez révélées et que vous nous enseignez par votre Église, parce que vous ne pouvez ni vous tromper ni nous tromper.'],
+  ['Acte d’espérance', 'Mon Dieu, j’espère avec une ferme confiance que vous me donnerez, par les mérites de Jésus-Christ, votre grâce en ce monde et, si j’observe vos commandements, le bonheur éternel dans l’autre, parce que vous l’avez promis et que vous êtes fidèle dans vos promesses.'],
+  ['Acte de charité', 'Mon Dieu, je vous aime de tout mon cœur et plus que toutes choses, parce que vous êtes infiniment bon et infiniment aimable, et j’aime mon prochain comme moi-même pour l’amour de vous.'],
+  ['Remerciement et offrande', '(Texte à reprendre de La Porte Latine : touche « Modifier les textes ».)'],
+  ['Résolution et demande de grâces', '(Texte à reprendre de La Porte Latine : touche « Modifier les textes ».)'],
+  ['Notre Père', 'Notre Père, qui êtes aux cieux, que votre nom soit sanctifié, que votre règne arrive, que votre volonté soit faite sur la terre comme au ciel. Donnez-nous aujourd’hui notre pain de chaque jour. Pardonnez-nous nos offenses, comme nous pardonnons à ceux qui nous ont offensés. Et ne nous laissez pas succomber à la tentation, mais délivrez-nous du mal. Ainsi soit-il.'],
+  ['Je vous salue Marie', 'Je vous salue, Marie, pleine de grâce ; le Seigneur est avec vous ; vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni. Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l’heure de notre mort. Ainsi soit-il.'],
+  ['Je crois en Dieu', 'Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus-Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort et a été enseveli, est descendu aux enfers ; le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d’où il viendra juger les vivants et les morts. Je crois au Saint-Esprit, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Ainsi soit-il.'],
+  ['Je confesse à Dieu', 'Je confesse à Dieu tout-puissant, à la bienheureuse Marie toujours vierge, à saint Michel archange, à saint Jean-Baptiste, aux apôtres saint Pierre et saint Paul, et à tous les saints, que j’ai beaucoup péché, par pensées, par paroles et par actions. C’est ma faute, c’est ma faute, c’est ma très grande faute. C’est pourquoi je supplie la bienheureuse Marie toujours vierge, saint Michel archange, saint Jean-Baptiste, les apôtres saint Pierre et saint Paul, et tous les saints, de prier pour moi le Seigneur notre Dieu. Ainsi soit-il.'],
+  ['Invocations', 'Sainte Marie, Mère de Dieu, priez pour nous.\nSaint Joseph, priez pour nous.\nMon bon ange gardien, priez pour moi.\nSaint patron, priez pour moi.'],
+  ['Signe de croix', 'Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il.']
+];
+const TICKETS = 'https://drive.google.com/drive/folders/1iaAWC_fBAxobwoJlvw_n3Dt6KSQ7lIBH';
 const POSTER = ['Je ne me suis pas fait seul.', "Ce que j'ai reçu, je le transmettrai.", "Je n'enfouirai pas mes talents.", "L'aîné montre le chemin.", "Mieux vaut l'épreuve que l'abri."];
 const QUOTES = [
   ["Ce n'est pas parce que les choses sont difficiles que nous n'osons pas ; c'est parce que nous n'osons pas qu'elles sont difficiles.", 'Sénèque, Lettres à Lucilius'],
@@ -31,10 +52,8 @@ function seed() {
   return {
     v: 1, created: n,
     settings: { sheetId: '175U6FP2UEZeewCtX9EBxgMjZ2L1gdKn6L2BcvChtz6s', point: true },
-    habits: [
-      { id: 'lever', label: 'Lever à 7 h' }, { id: 'priere', label: 'Prière du matin' },
-      { id: 'sortie', label: 'Sport ou balade, courses, cuisine' }, { id: 'arret', label: 'Arrêt à 22 h 30' }
-    ],
+    habits: HABITS.map(h => Object.assign({}, h)),
+    prayer: PRAYER,
     checks: {},
     projects: [
       P('Sommeil', 'Corps', 'être fiable pour moi-même', [['Régler les alarmes 7 h et 22 h 30', true], 'Choisir un endroit hors de la chambre pour le téléphone', 'Tenir 7 levers à 7 h d’affilée']),
@@ -60,6 +79,8 @@ function seed() {
 let S;
 try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) { S = null; }
 if (!S || S.v !== 1) S = seed();
+if (S.habits.some(h => h.id === 'sortie')) S.habits = HABITS.map(h => Object.assign({}, h));
+if (!S.prayer) S.prayer = PRAYER;
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
 save();
 
@@ -175,12 +196,15 @@ async function sync(manual) {
   syncing = true; let added = 0;
   try {
     const old = key(addD(new Date(), -2));
-    for (const r of await fetchTab(id, 'Courses')) {
-      const ext = 'c:' + (r.id || r.jour + r.article); if (!r.article || S.imported[ext]) continue;
+    const rowsC = await fetchTab(id, 'Courses'), seen = new Set();
+    for (const r of rowsC) {
+      const ext = 'c:' + (r.id || r.jour + r.article); if (!r.article) continue; seen.add(ext);
+      if (S.imported[ext]) { const x = S.shop.find(z => z.ext === ext); if (x && !x.done) Object.assign(x, { name: r.article, qty: r.quantite || '', aisle: r.rayon || '', price: r.prix || '', note: r.note || '', day: r.jour || null }); continue; }
       S.imported[ext] = 1; if (r.jour && r.jour < old) continue;
       S.shop.push({ id: uid(), ext, name: r.article, qty: r.quantite || r['quantité'] || '', aisle: r.rayon || '', price: r.prix || '', note: r.note || '', day: r.jour || null, done: false });
       added++;
     }
+    if (rowsC.length) S.shop = S.shop.filter(x => !x.ext || x.done || seen.has(x.ext));
     for (const r of await fetchTab(id, 'Taches').catch(() => [])) {
       const ext = 't:' + (r.id || r.titre); if (!r.titre || S.imported[ext]) continue;
       S.imported[ext] = 1; const n = new Date().toISOString();
@@ -208,7 +232,7 @@ function vToday() {
   return `
   <div class="muse">${ROSE}<div><div class="line">${esc(POSTER[doy % POSTER.length])}</div><q>${esc(q[0])}</q><cite>${esc(q[1])}</cite></div></div>
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
-    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" data-habit="${esc(h.id)}" aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}</span></button>`).join('')}</div></section>
+    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
   <section class="sec"><div class="sec-h">À faire</div>
     ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
@@ -268,7 +292,11 @@ function vCourses() {
   S.shop.forEach(x => { if (x.done && x.day && x.day < t) return; const k = !x.day ? 'zz' : x.day < t ? '00' : x.day; (g[k] = g[k] || []).push(x); });
   const name = k => k === 'zz' ? 'Sans date' : k === '00' ? 'Restés d’avant' : k === t ? 'Aujourd’hui' : frDay(k);
   const ord = (a, b) => (AISLE[(a.aisle || '').toLowerCase()] || 9) - (AISLE[(b.aisle || '').toLowerCase()] || 9) || a.name.localeCompare(b.name);
-  return `${Object.keys(g).sort().map(k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`).join('') || '<div class="empty">Liste vide.</div>'}
+  const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz'), later = keys.filter(k => !now.includes(k));
+  const block = k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`;
+  return `${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
+  ${later.length ? `<details class="sec"><summary class="btn small" style="list-style:none;display:inline-flex;align-items:center">Les jours suivants (${later.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0)} articles)</summary>${later.map(block).join('')}</details>` : ''}
+  <button class="btn soft" data-ticket>Photographier un ticket de caisse</button>
   <form class="btns" data-addshop><input name="a" placeholder="Article et quantité" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
   <div class="btns"><button class="btn small" data-sync>Synchroniser</button><button class="btn small" data-clearshop>Retirer les articles pris</button></div>
   <p class="sub">${S.lastSync ? 'Dernière synchronisation : ' + esc(new Date(S.lastSync).toLocaleString('fr-FR')) : 'Pas encore synchronisé.'}</p>`;
@@ -277,7 +305,7 @@ function vReglages() {
   return `<label class="f">Identifiant du tableur de Claude<input id="sheetId" value="${esc(S.settings.sheetId)}" placeholder="Collé depuis l'adresse du tableur"></label>
   <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
   <button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
-  ${native ? `<div class="btns"><button class="btn small" data-testnotif>Tester un rappel dans 10 s</button><button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
+  ${native ? `<div class="btns">${Object.entries(MODES).map(([k, v]) => `<button class="btn small" data-testnotif="${k}">Tester : ${v}</button>`).join('')}<button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
   <div class="sec-h">Sauvegarde</div>
   <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
   <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
@@ -360,6 +388,23 @@ function sleepSheet(p, after) {
   });
 }
 
+function prayerSheet(memo) {
+  const t = today(), ck = S.checks[t] || {};
+  openSheet(`<h2>Prière du matin</h2>
+  <div class="btns"><button class="btn small" data-do="memo">${memo ? 'Tout afficher' : 'Me tester (texte masqué)'}</button><button class="btn small" data-do="editp">Modifier les textes</button></div>
+  <div class="${memo ? 'memo' : ''}" style="display:flex;flex-direction:column;gap:14px">${S.prayer.map(([h, x]) => `<div><div class="dayh">${esc(h)}</div><p class="pt" style="margin:4px 0 0;font-family:Cormorant,serif;font-size:20px;line-height:1.35;white-space:pre-wrap">${esc(x)}</p></div>`).join('')}</div>
+  <p class="sub"><a href="https://laportelatine.org/spiritualite/prieres-et-devotions/prieres-matin-et-soir" target="_blank" rel="noopener">Texte complet sur La Porte Latine</a></p>
+  <div class="btns"><button class="btn gold" data-do="prayed">${ck.priere ? 'Faite ✓ (annuler)' : 'Prière faite'}</button><button class="btn" data-do="close">Fermer</button></div>`, a => {
+    if (a === 'memo') return prayerSheet(!memo);
+    if (a === 'prayed') { const c = S.checks[t] = S.checks[t] || {}; c.priere = !c.priere; save(); closeSheet(); render(); if (c.priere) toast('Bonne journée'); return; }
+    if (a === 'editp') return openSheet(`<h2>Textes de la prière</h2><p class="sub">Un bloc par partie : une ligne « ## Titre », puis le texte.</p><textarea id="pr" style="min-height:50vh">${esc(S.prayer.map(([h, x]) => '## ' + h + '\n' + x).join('\n\n'))}</textarea><div class="btns"><button class="btn gold" data-do="savep">Enregistrer</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
+      const blocks = $('#pr').value.split(/^## /m).map(b => b.trim()).filter(Boolean).map(b => { const i = b.indexOf('\n'); return i < 0 ? [b, ''] : [b.slice(0, i).trim(), b.slice(i + 1).trim()]; });
+      if (blocks.length) { S.prayer = blocks; save(); } prayerSheet();
+    });
+  });
+  document.querySelectorAll('#sheet .memo .pt').forEach(p => p.addEventListener('click', () => p.classList.toggle('show')));
+}
+
 /* ---------- déblocage ---------- */
 function unblock(kind) {
   const it = staleItems()[0]; if (!it) return;
@@ -438,7 +483,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-testnotif],[data-exact],[data-export],[data-import],[data-update],[data-point]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-testnotif],[data-exact],[data-export],[data-import],[data-update],[data-point]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; c[ds.habit] = !c[ds.habit]; save(); render(); return; }
@@ -463,7 +508,9 @@ document.addEventListener('click', async e => {
   if ('clearshop' in ds) { S.shop = S.shop.filter(z => !z.done); save(); render(); return; }
   if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
   if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
-  if ('testnotif' in ds) { await notifyAt(nid('test'), 'Compas', 'Le rappel fonctionne.', new Date(Date.now() + 10000), 'cloche'); toast('Rappel dans 10 secondes'); return; }
+  if ('testnotif' in ds) { const k = ds.testnotif || 'cloche'; await notifyAt(nid('test' + k), 'Compas — ' + MODES[k], 'Test du mode « ' + MODES[k] + ' ».', new Date(Date.now() + 8000), k); toast('Rappel dans 8 secondes : verrouille le téléphone'); return; }
+  if ('prayer' in ds) return prayerSheet();
+  if ('ticket' in ds) return openSheet(`<h2>Ticket de caisse</h2><p class="sub">Pour que je saisisse tes prix : dans Google Drive, touche « + », puis « Scanner », photographie le ticket et enregistre-le dans le dossier « Compas — tickets de caisse ». Je le lirai le vendredi.</p><div class="btns"><a class="btn gold" href="${TICKETS}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Ouvrir le dossier</a><button class="btn" data-do="close">Fermer</button></div>`);
   if ('exact' in ds) { try { await LN.changeExactNotificationSetting(); } catch (er) { toast('Réglage indisponible sur ce téléphone'); } return; }
   if ('export' in ds) { const txt = JSON.stringify(S); try { await navigator.clipboard.writeText(txt); toast('Sauvegarde copiée'); } catch (er) { openSheet(`<h2>Sauvegarde</h2><textarea readonly>${esc(txt)}</textarea><button class="btn" data-do="close">Fermer</button>`); } return; }
   if ('import' in ds) return openSheet(`<h2>Restaurer</h2><p class="sub">Colle une sauvegarde. Elle remplace les données actuelles.</p><textarea id="imp" autofocus></textarea><div class="btns"><button class="btn gold" data-do="imp">Restaurer</button><button class="btn" data-do="close">Annuler</button></div>`, () => { try { const n = JSON.parse(val('imp')); if (n.v !== 1) throw 0; S = n; save(); closeSheet(); render(); toast('Restauré'); } catch (er) { toast('Sauvegarde illisible'); } });

@@ -19,7 +19,7 @@ const AISLE = { 'fruits et légumes': 1, 'boucherie et volaille': 2, 'poissonner
 const STORE = 'compas.v1';
 const HABITS = [
   { id: 'lever', label: 'Lever à 7 h' }, { id: 'priere', label: 'Prière du matin', prayer: true },
-  { id: 'sport', label: 'Sport ou balade', hint: 'Sport lundi, mercredi, vendredi' }, { id: 'courses', label: 'Courses du jour' },
+  { id: 'sport', label: 'Bouger' }, { id: 'courses', label: 'Courses du jour' },
   { id: 'cuisine', label: 'Cuisine midi et soir' }, { id: 'arret', label: 'Arrêt à 22 h 30' }
 ];
 const PRAYER = [ [ "Signe de croix", "Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il." ], [ "Présence de Dieu", "Mettons-nous en la présence de Dieu et adorons-le." ], [ "Acte de foi", "Mon Dieu, je crois fermement toutes les vérités que vous avez révélées et que vous nous enseignez par votre Église, parce que vous ne pouvez ni vous tromper ni nous tromper." ], [ "Acte d’espérance", "Mon Dieu, j’espère avec une ferme confiance que vous me donnerez, par les mérites de Jésus-Christ, votre grâce en ce monde et, si j’observe vos commandements, le bonheur éternel dans l’autre, parce que vous l’avez promis et que vous êtes fidèle dans vos promesses." ], [ "Acte de charité", "Mon Dieu, je vous aime de tout mon cœur et plus que toutes choses, parce que vous êtes infiniment bon et infiniment aimable, et j’aime mon prochain comme moi-même pour l’amour de vous." ], [ "Remerciement et offrande", "Mon Dieu, je vous remercie très humblement de toutes les grâces que vous m’avez faites jusqu’ici. C’est encore par un effet de votre bonté que je vois ce jour ; je veux aussi l’employer uniquement à vous servir. Je vous en consacre toutes les pensées, les paroles, les actions et les peines. Bénissez-les, Seigneur, afin qu’il n’y en ait aucune qui ne soit animée de votre amour, et qui ne tende à votre plus grande gloire." ], [ "Résolution et demande de grâces", "Adorable Jésus, divin modèle de la perfection à laquelle nous devons aspirer, je vais m’appliquer autant que je le pourrai, à me rendre semblable à vous : doux, humble, obéissant, chaste, zélé, patient, charitable et résigné comme vous ; et je ferai particulièrement tous mes efforts, pour ne pas retomber aujourd’hui, dans les fautes que je commets si souvent. et dont je souhaite sincèrement me corriger.\n\nMon Dieu, vous connaissez ma faiblesse. Je ne puis rien sans le secours de votre grâce. Ne me la refusez pas, Ô mon Dieu, proportionnez-la à mes besoins ; donnez-moi assez de force, pour éviter tout le mal que vous défendez, pour pratiquer tout le bien que vous attendez de moi, et pour souffrir patiemment toutes les peines qu’il vous plaira de m’envoyer." ], [ "Notre Père", "Notre Père, qui êtes aux cieux, que votre nom soit sanctifié, que votre règne arrive, que votre volonté soit faite sur la terre comme au ciel. Donnez-nous aujourd’hui notre pain de chaque jour. Pardonnez-nous nos offenses, comme nous pardonnons à ceux qui nous ont offensés. Et ne nous laissez pas succomber à la tentation, mais délivrez-nous du mal. Ainsi soit-il." ], [ "Je vous salue Marie", "Je vous salue, Marie, pleine de grâce ; le Seigneur est avec vous ; vous êtes bénie entre toutes les femmes, et Jésus, le fruit de vos entrailles, est béni. Sainte Marie, Mère de Dieu, priez pour nous, pauvres pécheurs, maintenant et à l’heure de notre mort. Ainsi soit-il." ], [ "Je crois en Dieu", "Je crois en Dieu, le Père tout-puissant, Créateur du ciel et de la terre. Et en Jésus-Christ, son Fils unique, notre Seigneur, qui a été conçu du Saint-Esprit, est né de la Vierge Marie, a souffert sous Ponce Pilate, a été crucifié, est mort et a été enseveli, est descendu aux enfers ; le troisième jour est ressuscité des morts, est monté aux cieux, est assis à la droite de Dieu le Père tout-puissant, d’où il viendra juger les vivants et les morts. Je crois au Saint-Esprit, à la sainte Église catholique, à la communion des saints, à la rémission des péchés, à la résurrection de la chair, à la vie éternelle. Ainsi soit-il." ], [ "Je confesse à Dieu", "Je confesse à Dieu tout-puissant, à la bienheureuse Marie toujours vierge, à saint Michel archange, à saint Jean-Baptiste, aux apôtres saint Pierre et saint Paul, et à tous les saints, que j’ai beaucoup péché, par pensées, par paroles et par actions. C’est ma faute, c’est ma faute, c’est ma très grande faute. C’est pourquoi je supplie la bienheureuse Marie toujours vierge, saint Michel archange, saint Jean-Baptiste, les apôtres saint Pierre et saint Paul, et tous les saints, de prier pour moi le Seigneur notre Dieu. Ainsi soit-il." ], [ "Invocations", "Sainte Vierge, Mère de Dieu, ma Mère et ma Patronne, je me mets sous votre protection, et je mets toute ma confiance en votre miséricorde. Soyez, ô Mère de bonté, mon refuge dans mes besoins, ma consolation, dans mes peines, et mon avocate auprès de votre adorable Fils, aujourd’hui, tous les jours de ma vie, et particulièrement à l’heure de ma mort.\n\nTrès saint patriarche saint Joseph, par cette sollicitude pleine d’amour avec laquelle vous vous êtes occupé en ce monde de Jésus et de Marie, daignez veiller sur notre existence jusqu’au dernier soupir.\n\nAnge du ciel, mon fidèle et charitable guide, obtenez-moi d’être si docile à vos inspirations, et de régler si bien mes pas, que je ne m’écarte en rien de la voie des commandements de mon Dieu.\n\nGrand Saint, dont j’ai l’honneur de porter le nom, protégez-moi, priez pour moi, afin que je puisse servir Dieu, comme vous, sur la terre, et le glorifier éternellement avec vous dans le ciel." ], [ "Signe de croix", "Au nom du Père, et du Fils, et du Saint-Esprit. Ainsi soit-il !" ] ];
@@ -67,7 +67,7 @@ function miles() {
 }
 function port(m) { let i = 0; PORTS.forEach((p, j) => { if (m >= p[0]) i = j; }); return { here: PORTS[i], next: PORTS[i + 1] }; }
 function counters() { const c = {}; S.habits.forEach(h => c[h.id] = 0); Object.values(S.checks).forEach(d => Object.keys(d).forEach(k => { if (d[k] && k in c) c[k]++; })); return c; }
-function word(h) { return { lever: 'levers à 7 h', priere: 'prières du matin', sport: 'sorties sport ou balade', courses: 'courses faites', cuisine: 'jours cuisinés', arret: 'arrêts à 22 h 30' }[h.id] || h.label.toLowerCase(); }
+function word(h) { return { lever: 'levers à 7 h', priere: 'prières du matin', sport: 'jours à bouger', courses: 'courses faites', cuisine: 'jours cuisinés', arret: 'arrêts à 22 h 30' }[h.id] || h.label.toLowerCase(); }
 function promises() { // engagements datés envers moi-même sur 28 jours
   const lim = key(addD(new Date(), -28)), t = today(); let kept = 0, late = 0, open = 0;
   S.tasks.filter(x => x.due && x.due >= lim && x.due < t).forEach(x => { if (x.done && (x.doneAt || '').slice(0, 10) <= x.due) kept++; else if (x.done) late++; else open++; });
@@ -80,6 +80,41 @@ function awardSeals() { // sceaux d'habitude, attribués automatiquement aux pal
   return got;
 }
 const wax = (g, on, big) => `<span class="wax${on ? '' : ' off'}${big ? ' big' : ''}">${esc(g)}</span>`;
+
+const RULES = [ // Jordan B. Peterson : 12 Rules for Life (2018) puis Beyond Order (2021), titres traduits
+  ['Tiens-toi droit, les épaules en arrière.', '12 Rules for Life, 1'],
+  ['Prends soin de toi comme de quelqu’un dont tu as la charge.', '12 Rules for Life, 2'],
+  ['Fréquente des gens qui veulent le meilleur pour toi.', '12 Rules for Life, 3'],
+  ['Compare-toi à celui que tu étais hier, pas à ce qu’un autre est aujourd’hui.', '12 Rules for Life, 4'],
+  ['Ne laisse pas tes enfants faire ce qui te les rendrait antipathiques.', '12 Rules for Life, 5'],
+  ['Mets de l’ordre chez toi avant de critiquer le monde.', '12 Rules for Life, 6'],
+  ['Poursuis ce qui a du sens, non ce qui est commode.', '12 Rules for Life, 7'],
+  ['Dis la vérité, ou du moins ne mens pas.', '12 Rules for Life, 8'],
+  ['Pars du principe que celui qui t’écoute sait peut-être ce que tu ignores.', '12 Rules for Life, 9'],
+  ['Sois précis dans tes paroles.', '12 Rules for Life, 10'],
+  ['Ne dérange pas les enfants quand ils font du skateboard.', '12 Rules for Life, 11'],
+  ['Caresse un chat quand tu en croises un dans la rue.', '12 Rules for Life, 12'],
+  ['Ne dénigre pas à la légère les institutions sociales ni les œuvres de création.', 'Beyond Order, I'],
+  ['Imagine qui tu pourrais être, puis vise-le de toutes tes forces.', 'Beyond Order, II'],
+  ['Ne cache pas dans le brouillard ce dont tu ne veux pas.', 'Beyond Order, III'],
+  ['Remarque que l’occasion se cache là où la responsabilité a été abandonnée.', 'Beyond Order, IV'],
+  ['Ne fais pas ce que tu détestes.', 'Beyond Order, V'],
+  ['Abandonne l’idéologie.', 'Beyond Order, VI'],
+  ['Travaille aussi dur que possible sur au moins une chose, et vois ce qui arrive.', 'Beyond Order, VII'],
+  ['Essaie de rendre une pièce de ta maison aussi belle que possible.', 'Beyond Order, VIII'],
+  ['Si de vieux souvenirs te troublent encore, écris-les avec soin et en entier.', 'Beyond Order, IX'],
+  ['Prévois et travaille avec constance à entretenir l’amour dans ton couple.', 'Beyond Order, X'],
+  ['Ne te laisse pas devenir amer, fourbe ou arrogant.', 'Beyond Order, XI'],
+  ['Sois reconnaissant malgré ta souffrance.', 'Beyond Order, XII']
+];
+const monthLib = () => { const m = today().slice(0, 7); return (S.lib || []).filter(x => x.mois === m); };
+function ofDay() {
+  const t = today(), doy = Math.floor((parse(t) - parse(t.slice(0, 4) + '-01-01')) / DAY), d = Number(t.slice(8));
+  const lib = monthLib(), works = lib.filter(x => x.type === 'oeuvre'), qs = lib.filter(x => x.type === 'citation');
+  const q = qs.length ? [qs[(d - 1) % qs.length].texte, qs[(d - 1) % qs.length].auteur] : QUOTES[doy % QUOTES.length];
+  const w = works.length ? works[Math.floor((d - 1) * works.length / 31) % works.length] : null;
+  return { q, w, r: RULES[doy % RULES.length], line: POSTER[doy % POSTER.length] };
+}
 function seed() {
   const n = new Date().toISOString(), s = (title, done) => ({ id: uid(), title, done: !!done, created: n, touched: n });
   const P = (name, obj, sert, steps, status, wake) => ({ id: uid(), name, obj, sert, status: status || 'actif', wake: wake || null, created: n, steps: steps.map(t => typeof t === 'string' ? s(t) : s(t[0], t[1])) });
@@ -116,6 +151,8 @@ if (!S || S.v !== 1) S = seed();
 if (S.habits.some(h => h.id === 'sortie')) S.habits = HABITS.map(h => Object.assign({}, h));
 if (!S.prayer || (S.prayerV || 1) < 2) { S.prayer = PRAYER; S.prayerV = 2; }
 if (!S.news) S.news = [];
+S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
+if (!S.lib) S.lib = [];
 if (!S.seals) S.seals = [];
 S.projects.forEach(p => { if (!p.seal) p.seal = sealFor(p.name); });
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
@@ -248,6 +285,8 @@ async function sync(manual) {
       const t = { id: uid(), ext, title: r.titre, due: r.date || null, remindAt: r.date && r.heure ? r.date + 'T' + r.heure.replace('h', ':').padStart(5, '0') : null, mode: r.mode || 'sonnerie', note: r.note || '', done: false, created: n, touched: n, src: 'claude' };
       S.tasks.push(t); scheduleTask(t); added++; S.news.push({ k: 'Tâche', t: r.titre, d: r.date || '' });
     }
+    const rowsB = await fetchTab(id, 'Bibliotheque').catch(() => []);
+    if (rowsB.length) S.lib = rowsB.filter(r => r.mois && r.type).map(r => ({ mois: r.mois, type: r.type, titre: r.titre || '', auteur: r.auteur || '', texte: r.texte || '', image: r.image || '' }));
     S.lastSync = new Date().toISOString();
     if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
     else if (manual) toast('À jour');
@@ -260,14 +299,14 @@ async function sync(manual) {
 const ROSE = '<svg class="rose" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="25" stroke-opacity=".5"/><path d="M32 4 37 27 60 32 37 37 32 60 27 37 4 32 27 27Z"/><path d="M32 18 34 30 46 32 34 34 32 46 30 34 18 32 30 30Z" stroke-opacity=".7"/></svg>';
 function vToday() {
   const t = today(), doy = Math.floor((parse(t) - parse(t.slice(0, 4) + '-01-01')) / DAY), ck = S.checks[t] || {};
-  const q = QUOTES[doy % QUOTES.length];
+  const od = ofDay();
   const due = S.tasks.filter(x => !x.done && x.due && x.due <= t).sort((a, b) => (a.due + (a.remindAt || '')).localeCompare(b.due + (b.remindAt || '')));
   const loose = S.tasks.filter(x => !x.done && !x.due).slice(0, 3);
   const doneToday = S.tasks.filter(x => x.done && (x.doneAt || '').slice(0, 10) === t);
   const steps = active().map(p => [p, nextStep(p)]).filter(([, s]) => s);
   const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
   return `
-  <div class="muse">${ROSE}<div><div class="line">${esc(POSTER[doy % POSTER.length])}</div><q>${esc(q[0])}</q><cite>${esc(q[1])}</cite></div></div>
+  <a class="muse" href="#biblio">${od.w && od.w.image ? `<img class="muse-img" src="${esc(od.w.image)}" alt="" loading="lazy" onerror="this.remove()">` : ROSE}<div><div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Règle du jour : ${esc(od.r[0])}</span></div></a>
   ${capBanner()}
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
     <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
@@ -301,6 +340,17 @@ function vBord() {
   <div class="seals">${projs.map(x => `<div class="seal">${wax(x.seal[1], x.sealed, true)}<span>${esc(x.seal[0])}</span><small>${x.sealed ? 'Scellé le ' + esc(frDay(x.sealed.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })) : esc(x.name)}</small></div>`).join('')}
   ${S.seals.map(z => `<div class="seal">${wax(z.glyph, true, true)}<span>${esc(z.name)}</span><small>${esc(frDay(z.at.slice(0, 10), { day: 'numeric', month: 'short' }))}</small></div>`).join('')}</div>
   <span class="sub">Chaque objectif a son sceau, gagné quand tu le déclares accompli. Les paliers des fondations (10, 25, 50, 100…) en donnent d’autres.</span></section>`;
+}
+function vBiblio() {
+  const lib = monthLib(), od = ofDay(), works = lib.filter(x => x.type === 'oeuvre'), qs = lib.filter(x => x.type === 'citation');
+  const mois = parse(today().slice(0, 7) + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return `<section class="sec"><div class="sec-h">Œuvres de ${esc(mois)}<small>${works.length}</small></div>
+  ${works.map(w => `<figure class="work${od.w === w ? ' today' : ''}">${w.image ? `<img src="${esc(w.image)}" alt="${esc(w.titre)}" loading="lazy" onerror="this.remove()">` : ''}<figcaption><b>${esc(w.titre)}</b><span class="sub">${esc(w.auteur)}</span>${w.texte ? `<p>${esc(w.texte)}</p>` : ''}</figcaption></figure>`).join('') || '<div class="empty">La bibliothèque du mois arrive à la prochaine synchronisation.</div>'}</section>
+  <section class="sec"><div class="sec-h">Citations du mois<small>${qs.length}</small></div>
+  ${qs.map(q => `<div class="card${od.q[0] === q.texte ? ' on' : ''}"><q>${esc(q.texte)}</q><cite class="sub">${esc(q.auteur)}</cite></div>`).join('')}</section>
+  <section class="sec"><div class="sec-h">Les règles<small>une par jour</small></div>
+  ${RULES.map((r, i) => `<div class="card${od.r === r ? ' on' : ''}"><span class="t" style="font-weight:400">${i + 1}. ${esc(r[0])}</span><span class="sub">${esc(r[1])}</span></div>`).join('')}
+  <p class="sub">Jordan B. Peterson, <i>12 Rules for Life</i> (2018) et <i>Beyond Order</i> (2021).</p></section>`;
 }
 function taskRow(x) {
   const late = x.due && x.due < today() && !x.done;
@@ -376,7 +426,7 @@ function vReglages() {
 }
 
 /* ---------- rendu et navigation ---------- */
-const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Courses', vCourses], bord: ['Livre de bord', vBord], reglages: ['Réglages', vReglages] };
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Courses', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages] };
 function route() { const r = (location.hash || '#aujourdhui').slice(1); return ROUTES[r] ? r : 'aujourdhui'; }
 function render() {
   const r = route(), [title, fn] = ROUTES[r];

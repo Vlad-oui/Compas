@@ -30,7 +30,7 @@ function seed() {
   const P = (name, obj, sert, steps, status, wake) => ({ id: uid(), name, obj, sert, status: status || 'actif', wake: wake || null, created: n, steps: steps.map(t => typeof t === 'string' ? s(t) : s(t[0], t[1])) });
   return {
     v: 1, created: n,
-    settings: { sheetId: '', point: true },
+    settings: { sheetId: '175U6FP2UEZeewCtX9EBxgMjZ2L1gdKn6L2BcvChtz6s', point: true },
     habits: [
       { id: 'lever', label: 'Lever à 7 h' }, { id: 'priere', label: 'Prière du matin' },
       { id: 'sortie', label: 'Sport ou balade, courses, cuisine' }, { id: 'arret', label: 'Arrêt à 22 h 30' }

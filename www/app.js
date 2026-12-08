@@ -306,7 +306,7 @@ function vToday() {
   const steps = active().map(p => [p, nextStep(p)]).filter(([, s]) => s);
   const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
   return `
-  <a class="muse" href="#biblio">${od.w && od.w.image ? `<img class="muse-img" src="${esc(od.w.image)}" alt="" loading="lazy" onerror="this.remove()">` : ROSE}<div><div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span></div></a>
+  <div class="muse">${od.w && od.w.image ? `<img class="muse-hero" src="${esc(od.w.image)}" alt="${esc(od.w.titre)}" data-zoom="today" onerror="this.remove()">` : ''}<div>${od.w ? `<span class="wt">${esc(od.w.titre)} · ${esc(od.w.auteur.split(',')[0])}</span>` : ''}<div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span><a class="sub" href="#biblio" style="display:inline-block;margin-top:8px;color:var(--gold)">Bibliothèque du mois →</a></div></div>
   ${capBanner()}
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
     <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
@@ -345,7 +345,7 @@ function vBiblio() {
   const lib = monthLib(), od = ofDay(), works = lib.filter(x => x.type === 'oeuvre'), qs = lib.filter(x => x.type === 'citation');
   const mois = parse(today().slice(0, 7) + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return `<section class="sec"><div class="sec-h">Œuvres de ${esc(mois)}<small>${works.length}</small></div>
-  ${works.map(w => `<figure class="work${od.w === w ? ' today' : ''}">${w.image ? `<img src="${esc(w.image)}" alt="${esc(w.titre)}" loading="lazy" onerror="this.remove()">` : ''}<figcaption><b>${esc(w.titre)}</b><span class="sub">${esc(w.auteur)}</span>${w.texte ? `<p>${esc(w.texte)}</p>` : ''}</figcaption></figure>`).join('') || '<div class="empty">La bibliothèque du mois arrive à la prochaine synchronisation.</div>'}</section>
+  ${works.map(w => `<figure class="work${od.w === w ? ' today' : ''}">${w.image ? `<img src="${esc(w.image)}" alt="${esc(w.titre)}" loading="lazy" data-zoom="${works.indexOf(w)}" onerror="this.remove()">` : ''}<figcaption><b>${esc(w.titre)}</b><span class="sub">${esc(w.auteur)}</span>${w.texte ? `<p>${esc(w.texte)}</p>` : ''}</figcaption></figure>`).join('') || '<div class="empty">La bibliothèque du mois arrive à la prochaine synchronisation.</div>'}</section>
   <section class="sec"><div class="sec-h">Citations du mois<small>${qs.length}</small></div>
   ${qs.map(q => `<div class="card${od.q[0] === q.texte ? ' on' : ''}"><q>${esc(q.texte)}</q><cite class="sub">${esc(q.auteur)}</cite></div>`).join('')}</section>
   <section class="sec"><div class="sec-h">Les règles<small>une par jour</small></div>
@@ -628,6 +628,13 @@ document.addEventListener('click', async e => {
   if ('import' in ds) return openSheet(`<h2>Restaurer</h2><p class="sub">Colle une sauvegarde. Elle remplace les données actuelles.</p><textarea id="imp" autofocus></textarea><div class="btns"><button class="btn gold" data-do="imp">Restaurer</button><button class="btn" data-do="close">Annuler</button></div>`, () => { try { const n = JSON.parse(val('imp')); if (n.v !== 1) throw 0; S = n; save(); closeSheet(); render(); toast('Restauré'); } catch (er) { toast('Sauvegarde illisible'); } });
   if ('update' in ds) return checkUpdate();
 });
+document.addEventListener('click', e => {
+  const z = e.target.closest('[data-zoom]'); if (!z) return; e.preventDefault(); e.stopPropagation();
+  const works = monthLib().filter(x => x.type === 'oeuvre'), w = z.dataset.zoom === 'today' ? ofDay().w : works[+z.dataset.zoom]; if (!w) return;
+  const d = document.createElement('div'); d.className = 'zoom';
+  d.innerHTML = `<img src="${esc(w.image.replace('width=900', 'width=2000'))}" alt="${esc(w.titre)}" onerror="this.src='${esc(w.image)}'"><p>${esc(w.titre)}<small>${esc(w.auteur)}</small></p><p class="sub" style="font-size:13px;color:var(--mute)">${esc(w.texte)}</p>`;
+  d.addEventListener('click', () => d.remove()); document.body.appendChild(d);
+}, true);
 $('#halo').addEventListener('click', () => {
   const list = (S.news || []).slice(-Math.max(S.unseen, 1)), g = {};
   list.forEach(x => (g[x.k] = g[x.k] || []).push(x));

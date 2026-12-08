@@ -81,38 +81,38 @@ function awardSeals() { // sceaux d'habitude, attribués automatiquement aux pal
 }
 const wax = (g, on, big) => `<span class="wax${on ? '' : ' off'}${big ? ' big' : ''}">${esc(g)}</span>`;
 
-const RULES = [ // Jordan B. Peterson : 12 Rules for Life (2018) puis Beyond Order (2021), titres traduits
-  ['Tiens-toi droit, les épaules en arrière.', '12 Rules for Life, 1'],
-  ['Prends soin de toi comme de quelqu’un dont tu as la charge.', '12 Rules for Life, 2'],
-  ['Fréquente des gens qui veulent le meilleur pour toi.', '12 Rules for Life, 3'],
-  ['Compare-toi à celui que tu étais hier, pas à ce qu’un autre est aujourd’hui.', '12 Rules for Life, 4'],
-  ['Ne laisse pas tes enfants faire ce qui te les rendrait antipathiques.', '12 Rules for Life, 5'],
-  ['Mets de l’ordre chez toi avant de critiquer le monde.', '12 Rules for Life, 6'],
-  ['Poursuis ce qui a du sens, non ce qui est commode.', '12 Rules for Life, 7'],
-  ['Dis la vérité, ou du moins ne mens pas.', '12 Rules for Life, 8'],
-  ['Pars du principe que celui qui t’écoute sait peut-être ce que tu ignores.', '12 Rules for Life, 9'],
-  ['Sois précis dans tes paroles.', '12 Rules for Life, 10'],
-  ['Ne dérange pas les enfants quand ils font du skateboard.', '12 Rules for Life, 11'],
-  ['Caresse un chat quand tu en croises un dans la rue.', '12 Rules for Life, 12'],
-  ['Ne dénigre pas à la légère les institutions sociales ni les œuvres de création.', 'Beyond Order, I'],
-  ['Imagine qui tu pourrais être, puis vise-le de toutes tes forces.', 'Beyond Order, II'],
-  ['Ne cache pas dans le brouillard ce dont tu ne veux pas.', 'Beyond Order, III'],
-  ['Remarque que l’occasion se cache là où la responsabilité a été abandonnée.', 'Beyond Order, IV'],
-  ['Ne fais pas ce que tu détestes.', 'Beyond Order, V'],
-  ['Abandonne l’idéologie.', 'Beyond Order, VI'],
-  ['Travaille aussi dur que possible sur au moins une chose, et vois ce qui arrive.', 'Beyond Order, VII'],
-  ['Essaie de rendre une pièce de ta maison aussi belle que possible.', 'Beyond Order, VIII'],
-  ['Si de vieux souvenirs te troublent encore, écris-les avec soin et en entier.', 'Beyond Order, IX'],
-  ['Prévois et travaille avec constance à entretenir l’amour dans ton couple.', 'Beyond Order, X'],
-  ['Ne te laisse pas devenir amer, fourbe ou arrogant.', 'Beyond Order, XI'],
-  ['Sois reconnaissant malgré ta souffrance.', 'Beyond Order, XII']
+const RULES = [ // Jordan B. Peterson : 12 Rules for Life (2018) et Beyond Order (2021)
+  ['Stand up straight with your shoulders back', '12 Rules for Life, 1'],
+  ['Treat yourself like someone you are responsible for helping', '12 Rules for Life, 2'],
+  ['Make friends with people who want the best for you', '12 Rules for Life, 3'],
+  ['Compare yourself to who you were yesterday, not to who someone else is today', '12 Rules for Life, 4'],
+  ['Do not let your children do anything that makes you dislike them', '12 Rules for Life, 5'],
+  ['Set your house in perfect order before you criticize the world', '12 Rules for Life, 6'],
+  ['Pursue what is meaningful (not what is expedient)', '12 Rules for Life, 7'],
+  ['Tell the truth — or, at least, don’t lie', '12 Rules for Life, 8'],
+  ['Assume that the person you are listening to might know something you don’t', '12 Rules for Life, 9'],
+  ['Be precise in your speech', '12 Rules for Life, 10'],
+  ['Do not bother children when they are skateboarding', '12 Rules for Life, 11'],
+  ['Pet a cat when you encounter one on the street', '12 Rules for Life, 12'],
+  ['Do not carelessly denigrate social institutions or creative achievement', 'Beyond Order, I'],
+  ['Imagine who you could be, and then aim single-mindedly at that', 'Beyond Order, II'],
+  ['Do not hide unwanted things in the fog', 'Beyond Order, III'],
+  ['Notice that opportunity lurks where responsibility has been abdicated', 'Beyond Order, IV'],
+  ['Do not do what you hate', 'Beyond Order, V'],
+  ['Abandon ideology', 'Beyond Order, VI'],
+  ['Work as hard as you possibly can on at least one thing and see what happens', 'Beyond Order, VII'],
+  ['Try to make one room in your home as beautiful as possible', 'Beyond Order, VIII'],
+  ['If old memories still upset you, write them down carefully and completely', 'Beyond Order, IX'],
+  ['Plan and work diligently to maintain the romance in your relationship', 'Beyond Order, X'],
+  ['Do not allow yourself to become resentful, deceitful, or arrogant', 'Beyond Order, XI'],
+  ['Be grateful in spite of your suffering', 'Beyond Order, XII']
 ];
 const monthLib = () => { const m = today().slice(0, 7); return (S.lib || []).filter(x => x.mois === m); };
 function ofDay() {
   const t = today(), doy = Math.floor((parse(t) - parse(t.slice(0, 4) + '-01-01')) / DAY), d = Number(t.slice(8));
   const lib = monthLib(), works = lib.filter(x => x.type === 'oeuvre'), qs = lib.filter(x => x.type === 'citation');
   const q = qs.length ? [qs[(d - 1) % qs.length].texte, qs[(d - 1) % qs.length].auteur] : QUOTES[doy % QUOTES.length];
-  const w = works.length ? works[Math.floor((d - 1) * works.length / 31) % works.length] : null;
+  const w = works.length ? works[(d - 1) % works.length] : null;
   return { q, w, r: RULES[doy % RULES.length], line: POSTER[doy % POSTER.length] };
 }
 function seed() {
@@ -306,7 +306,7 @@ function vToday() {
   const steps = active().map(p => [p, nextStep(p)]).filter(([, s]) => s);
   const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
   return `
-  <a class="muse" href="#biblio">${od.w && od.w.image ? `<img class="muse-img" src="${esc(od.w.image)}" alt="" loading="lazy" onerror="this.remove()">` : ROSE}<div><div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Règle du jour : ${esc(od.r[0])}</span></div></a>
+  <a class="muse" href="#biblio">${od.w && od.w.image ? `<img class="muse-img" src="${esc(od.w.image)}" alt="" loading="lazy" onerror="this.remove()">` : ROSE}<div><div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span></div></a>
   ${capBanner()}
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
     <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>

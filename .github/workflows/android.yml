@@ -40,14 +40,16 @@ jobs:
         run: npx cap sync android
       - name: Clé de signature stable
         run: |
-          mkdir -p ~/.android
-          cp keystore/debug.keystore ~/.android/debug.keystore
+          sed -i "0,/^android {/s##android {\n    signingConfigs {\n        debug {\n            storeFile rootProject.file('../keystore/debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }#" android/app/build.gradle
+          grep -n -A7 "signingConfigs" android/app/build.gradle
       - name: Construire l'APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../Compas.apk
+      - name: Vérifier la signature
+        run: keytool -printcert -jarfile Compas.apk | grep -q "8B:06:16:23:BB:6E:85:BE:CF:C8:E4:A8:89:17:FE:CF:14:A6:8A:1A:33:9D:47:C3:D2:D6:4B:01:42:26:35:D0" 
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:

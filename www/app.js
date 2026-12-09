@@ -335,7 +335,7 @@ function vToday() {
   <section class="sec"><div class="sec-h">À faire</div>
     ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
-    ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)} · sert : ${esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>`;
+    ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)}${s.due ? ` · <span class="${s.due < today() ? 'warn' : ''}">prévu ${esc(frDay(s.due, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>` : ' · sert : ' + esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>`;
 }
 function cuisineCard() {
   const r = (S.recipes || []).filter(x => x.jour === today());
@@ -449,7 +449,7 @@ function stepRow(p, s) {
     const [a, b] = stepProgress(s);
     return `<div class="row"><span class="kind">${s.kind === 'jalon' ? '◷' : '#'}</span><div class="grow"><span class="t">${esc(s.title)}</span><span class="sub">${esc(kindLbl(s))}</span><div class="bar"><i style="width:${Math.round(a / b * 100)}%"></i></div></div>${s.kind === 'compteur' ? `<button class="btn small" data-plus="${p.id}|${s.id}">+1</button>` : ''}</div>`;
   }
-  return `<div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span></div></div>`;
+  return `<div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span>${s.due ? `<span class="sub${s.due < today() ? ' warn' : ''}">prévu ${esc(frDay(s.due, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>` : ''}</div></div>`;
 }
 function projCard(p) {
   const s = nextAction(p), tracked = p.steps.filter(x => !x.done && x.kind && x.kind !== 'action'), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
@@ -509,7 +509,7 @@ function snapshot() {
   const projets = [['projet', 'statut', 'étape', 'type', 'fait', 'progression', 'fait le']];
   S.projects.forEach(p => p.steps.forEach(st => { const pg = stepProgress(st); projets.push([p.name, p.status, st.title, st.kind || 'action', st.done ? 'oui' : 'non', pg ? pg[0] + '/' + pg[1] : '', (st.doneAt || '').slice(0, 10)]); }));
   const taches = [['titre', 'échéance', 'fait', 'fait le', 'en retard']].concat(S.tasks.slice(-80).map(x => [x.title, x.due || '', x.done ? 'oui' : 'non', (x.doneAt || '').slice(0, 10), !x.done && x.due && x.due < t ? 'oui' : '']));
-  const etat = { at: new Date().toISOString(), habits: S.habits, checks: Object.fromEntries(Object.entries(S.checks).filter(([k]) => k >= key(addD(new Date(), -120)))), projects: S.projects, tasks: S.tasks.slice(-150), seals: S.seals, created: S.created, sleep: (S.sleep || []).slice(-60), synthese };
+  const etat = { at: new Date().toISOString(), habits: S.habits, checks: Object.fromEntries(Object.entries(S.checks).filter(([k]) => k >= key(addD(new Date(), -120)))), projects: S.projects, tasks: S.tasks.slice(-150), seals: S.seals, created: S.created, appliedOps: (S.appliedOps || []).slice(-300), sleep: (S.sleep || []).slice(-60), synthese };
   return { token: S.settings.relayToken, synthese, jours: [['date'].concat(S.habits.map(h => h.label), ['total', 'tenu'])].concat(days), projets, taches, etat };
 }
 var relayTimer = null, relayBusy = false;
@@ -535,44 +535,199 @@ async function loadDashboard(force) {
   dbLoading = true;
   try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tk)); const j = await r.json(); if (j.ok && j.etat) { DB = Object.assign(j.etat, { loaded: Date.now() }); try { localStorage.setItem('compas.db', JSON.stringify(DB)); } catch (e) {} } else toast('Tableau de bord : jeton refusé'); }
   catch (e) { toast('Tableau de bord : relais injoignable'); }
-  dbLoading = false; if (route() === 'tableau') render();
+  dbLoading = false; if (['tableau', 'revue', 'frise'].includes(route())) render();
 }
-function vTableau() {
+/* ---------- modifications (PC → téléphone) : une même fonction applique une commande ---------- */
+function applyOp(st, op) {
+  const P = id => (st.projects || []).find(p => p.id === id);
+  const now = new Date().toISOString();
+  switch (op.t) {
+    case 'proj.add': if (!P(op.p.id)) st.projects.push(Object.assign({ status: 'actif', wake: null, created: now, steps: [], seal: sealFor(op.p.name), sert: '—', obj: 'Divers' }, op.p)); break;
+    case 'proj.set': { const p = P(op.id); if (p) Object.assign(p, op.f); break; }
+    case 'step.add': { const p = P(op.pid); if (p && !p.steps.some(s => s.id === op.s.id)) p.steps.push(Object.assign({ done: false, created: now }, op.s)); break; }
+    case 'step.set': { const p = P(op.pid), s = p && p.steps.find(x => x.id === op.sid); if (s) { Object.assign(s, op.f); if ('done' in op.f) s.doneAt = op.f.done ? now : null; } break; }
+    case 'step.del': { const p = P(op.pid); if (p) p.steps = p.steps.filter(x => x.id !== op.sid); break; }
+    case 'step.order': { const p = P(op.pid); if (p) p.steps.sort((a, b) => op.ids.indexOf(a.id) - op.ids.indexOf(b.id)); break; }
+    case 'task.add': if (!st.tasks.some(x => x.id === op.task.id)) st.tasks.push(Object.assign({ done: false, created: now, touched: now }, op.task)); break;
+    case 'task.set': { const x = st.tasks.find(z => z.id === op.id); if (x) Object.assign(x, op.f, { touched: now }); break; }
+    case 'task.del': st.tasks = st.tasks.filter(z => z.id !== op.id); break;
+  }
+}
+async function pullCmds() { // téléphone : applique la file venue du PC
+  const u = S.settings.relayUrl, tk = S.settings.relayToken; if (!native || !u || !tk) return;
+  try {
+    const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'cmds=1&token=' + encodeURIComponent(tk)); const j = await r.json();
+    if (!j.ok || !j.cmds || !j.cmds.length) return;
+    S.appliedOps = S.appliedOps || []; const ids = [];
+    j.cmds.forEach(c => { if (!S.appliedOps.includes(c.id)) { try { applyOp(S, c.op); } catch (e) {} S.appliedOps.push(c.id); } ids.push(c.id); });
+    S.appliedOps = S.appliedOps.slice(-300); S.tasks.forEach(t => { if (t.due && !t.done && t.remindAt) scheduleTask(t); });
+    autoJalons(); save(); render(); toast(ids.length + ' modification' + (ids.length > 1 ? 's' : '') + ' du PC appliquée' + (ids.length > 1 ? 's' : ''));
+    await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tk, type: 'ack', ids }) });
+    pushRelay(false);
+  } catch (e) {}
+}
+
+/* ---------- PC : état affiché = état du téléphone + modifications en attente ---------- */
+const OPS_KEY = 'compas.ops';
+const pendingOps = () => { try { return JSON.parse(localStorage.getItem(OPS_KEY) || '[]'); } catch (e) { return []; } };
+const setPending = a => { try { localStorage.setItem(OPS_KEY, JSON.stringify(a)); } catch (e) {} };
+function view() {
+  if (!DB) return null;
+  const v = JSON.parse(JSON.stringify(DB)), done = DB.appliedOps || [];
+  const pend = pendingOps().filter(o => !done.includes(o.id)); setPending(pend);
+  pend.forEach(o => { try { applyOp(v, o.op); } catch (e) {} });
+  v.pending = pend.length; return v;
+}
+async function sendOps(ops) {
+  const list = pendingOps().concat(ops.map(op => ({ id: uid(), op, at: new Date().toISOString() }))); setPending(list); render();
+  try {
+    const r = await fetch(S.settings.relayUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: S.settings.relayToken, type: 'cmd', cmds: list.map(o => ({ id: o.id, op: o.op })) }) });
+    const j = await r.json(); if (!j.ok) toast(j.error === 'jeton' ? 'Jeton refusé' : 'Relais à mettre à jour (version 2)');
+  } catch (e) { toast('Envoi impossible : nouvel essai à la prochaine modification'); }
+}
+const pcNav = cur => `<nav class="pcnav">${[['tableau', 'Vue d’ensemble'], ['revue', 'Revue de la semaine'], ['frise', 'Planning']].map(([r, l]) => `<a href="#${r}" class="${cur === r ? 'on' : ''}">${l}</a>`).join('')}<span class="grow"></span><span class="sub">${DB ? 'Téléphone au ' + esc(new Date(DB.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : ''}${pendingOps().length ? ` · <b class="pend">${pendingOps().length} modification${pendingOps().length > 1 ? 's' : ''} en attente du téléphone</b>` : ''}</span><button class="linkish" data-dbreload>Actualiser</button></nav>`;
+function needDB(cur) {
   if (!S.settings.relayUrl) return `<div class="empty">Renseigne l’adresse et le jeton du relais dans Réglages (les mêmes que sur le téléphone).</div>`;
   if (!DB) { try { DB = JSON.parse(localStorage.getItem('compas.db') || 'null'); } catch (e) {} }
   loadDashboard(false);
-  if (!DB) return '<div class="empty">Chargement de l’état du téléphone…</div>';
-  const t = today(), H = DB.habits || [], C = DB.checks || {}, syn = Object.fromEntries((DB.synthese || []).slice(1));
-  const days = []; for (let i = 41; i >= 0; i--) days.push(key(addD(new Date(), -i)));
-  const startK = (DB.created || '').slice(0, 10) || days[0];
-  const cell = (k, h) => k < startK ? 'pre' : (C[k] || {})[h] ? 'on' : k === t ? 'now' : 'off';
-  const heat = `<div class="heat"><div class="hrow head"><span></span>${days.map((k, i) => `<i title="${k}">${i % 7 === 0 ? k.slice(8) : ''}</i>`).join('')}</div>${H.map(h => `<div class="hrow"><span>${esc(h.label)}</span>${days.map(k => `<i class="${cell(k, h.id)}" title="${k}"></i>`).join('')}</div>`).join('')}<div class="hrow"><span><b>Jour tenu</b></span>${days.map(k => { const n = Object.values(C[k] || {}).filter(Boolean).length; return `<i class="${k < startK ? 'pre' : n >= FLOOR ? 'held' : k === t ? 'now' : 'off'}" title="${k} : ${n}"></i>`; }).join('')}</div></div>`;
-  let hist = 0; for (let i = 0; i <= 14; i++) { if (key(addD(new Date(), -i)) >= startK) hist++; }
-  const rate = id => { let n = 0, d = 0; for (let i = 0; i < 14; i++) { const k = key(addD(new Date(), -i)); if (k < startK) break; d++; if ((C[k] || {})[id]) n++; } return d ? n / d : 0; };
-  const cnt = (id, w) => { let n = 0; for (let i = 0; i < w; i++) if ((C[key(addD(new Date(), -i))] || {})[id]) n++; return n; };
-  const proj = (DB.projects || []).filter(p => p.status === 'actif').map(p => {
-    const rows = p.steps.map(st => {
-      let pg = '', proj = '';
-      if (st.kind === 'jalon') { const c = Math.min(cnt(st.habit, st.window), st.need), r = rate(st.habit); pg = `${c}/${st.need}`; if (!st.done && hist < 5) proj = 'projection dans ' + (5 - hist) + ' jour' + (5 - hist > 1 ? 's' : '') + ' (pas assez de recul)'; else if (!st.done) proj = r * st.window >= st.need ? `à ce rythme (${Math.round(r * 100)} %) : vers le ${frDay(key(addD(new Date(), Math.ceil((st.need - c) / Math.max(r, .01)))), { day: 'numeric', month: 'long' })}` : `à ce rythme (${Math.round(r * 100)} %), pas atteignable : il faut ${Math.ceil(st.need / st.window * 100)} %`; }
-      else if (st.kind === 'compteur') pg = `${Math.min(st.count || 0, st.target)}/${st.target}`;
-      return `<tr class="${st.done ? 'done' : ''}"><td>${st.done ? '✓' : st.kind === 'jalon' ? '◷' : st.kind === 'compteur' ? '#' : '○'}</td><td>${esc(st.title)}</td><td>${pg}</td><td class="sub">${st.done ? 'fait le ' + esc((st.doneAt || '').slice(0, 10)) : esc(proj)}</td></tr>`;
-    }).join('');
-    const d = p.steps.filter(x => x.done).length;
-    return `<div class="card dbp"><div class="row"><h3 class="grow" style="margin:0">${esc(p.name)}</h3><span class="sub">${d}/${p.steps.length}</span></div><div class="bar"><i style="width:${p.steps.length ? Math.round(d / p.steps.length * 100) : 0}%"></i></div><table class="dbt">${rows}</table></div>`;
-  }).join('');
-  const late = (DB.tasks || []).filter(x => !x.done && x.due && x.due < t);
-  const dec = Math.ceil((parse('2027-05-04') - parse(t)) / DAY), ins = Math.ceil((parse('2027-02-28') - parse(t)) / DAY);
-  const kpi = (l, v, s2) => `<div class="kpi"><span class="lbl">${l}</span><b>${esc(String(v))}</b>${s2 ? `<span class="sub">${esc(s2)}</span>` : ''}</div>`;
-  return `<p class="sub">État du téléphone au ${esc(new Date(DB.at).toLocaleString('fr-FR'))} · <button class="linkish" data-dbreload>Actualiser</button></p>
-  <div class="kpis">${kpi('Grade', syn['grade'] || '—', 'régularité 28 j : ' + (syn['régularité 28 j'] || '—'))}${kpi('Cap', syn['cap (jours sans double manquement)'] ?? '—', 'jours sans deux manquements')}${kpi('Cette semaine', syn['jours tenus (7 j)'] || '—', 'jours tenus')}${kpi('Voyage', (syn['milles'] || 0) + ' milles', syn['port'] || '')}${kpi('DEC', dec + ' jours', 'écrits du 4 mai · inscription : ' + ins + ' j')}</div>
-  <section class="sec"><div class="sec-h">Fondations, 6 dernières semaines</div>${heat}</section>
-  <section class="sec"><div class="sec-h">Projets actifs</div><div class="dbgrid">${proj}</div></section>
-  <section class="sec"><div class="sec-h">Tâches en retard<small>${late.length}</small></div>${late.map(x => `<div class="card"><span class="t">${esc(x.title)}</span><span class="sub">prévue le ${esc(x.due)}</span></div>`).join('') || '<div class="empty">Aucune.</div>'}</section>
-  <section class="sec"><div class="sec-h">Engagements</div><p class="sub">${esc(syn['tâches datées tenues (28 j)'] || '')}</p></section>`;
+  return DB ? '' : pcNav(cur) + '<div class="empty">Chargement de l’état du téléphone…</div>';
 }
+const OBJ_DUE = { 'Expert-comptable': ['2027-05-04', 'écrits du DEC'] };
+const FIXED = [['2027-02-28', 'DEC : fin des inscriptions (à vérifier)'], ['2027-05-04', 'DEC : épreuves écrites'], ['2027-01-05', 'Réveil du DEC']];
+function rateOf(v, habit) { const C = v.checks || {}, st = (v.created || '').slice(0, 10); let n = 0, d = 0; for (let i = 0; i < 14; i++) { const k = key(addD(new Date(), -i)); if (k < st) break; d++; if ((C[k] || {})[habit]) n++; } return { r: d ? n / d : 0, d }; }
+function jalonInfo(v, st) {
+  const C = v.checks || {}; let c = 0; for (let i = 0; i < st.window; i++) if ((C[key(addD(new Date(), -i))] || {})[st.habit]) c++;
+  c = Math.min(c, st.need); const { r, d } = rateOf(v, st.habit);
+  if (st.done) return { c, txt: 'atteint' };
+  if (d < 5) return { c, txt: 'projection dans ' + (5 - d) + ' j' };
+  if (r * st.window < st.need) return { c, txt: `rythme ${Math.round(r * 100)} % : insuffisant (il faut ${Math.ceil(st.need / st.window * 100)} %)`, warn: true };
+  const k = key(addD(new Date(), Math.ceil((st.need - c) / Math.max(r, .01)))); return { c, txt: 'vers le ' + frDay(k, { day: 'numeric', month: 'short' }), date: k };
+}
+function stepEditor(p, s, i) {
+  const ji = s.kind === 'jalon' ? jalonInfo(view(), s) : null;
+  return `<li class="se${s.done ? ' done' : ''}" draggable="true" data-dragstep="${p.id}|${s.id}">
+    <span class="grip" title="Glisser pour réordonner">⋮⋮</span>
+    <input type="checkbox" ${s.done ? 'checked' : ''} ${s.kind && s.kind !== 'action' ? 'disabled title="Se valide seul"' : ''} data-pcdone="${p.id}|${s.id}">
+    <input class="se-t" value="${esc(s.title)}" data-pcf="${p.id}|${s.id}|title">
+    <select data-pcf="${p.id}|${s.id}|kind">${[['action', 'Action'], ['jalon', 'Jalon'], ['compteur', 'Compteur']].map(([k, l]) => `<option value="${k}" ${(s.kind || 'action') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${s.kind === 'jalon' ? `<select data-pcf="${p.id}|${s.id}|habit">${(view().habits || []).map(h => `<option value="${h.id}" ${s.habit === h.id ? 'selected' : ''}>${esc(h.label)}</option>`).join('')}</select><input type="number" min="1" value="${s.need || 7}" data-pcf="${p.id}|${s.id}|need" class="num"> sur <input type="number" min="1" value="${s.window || 10}" data-pcf="${p.id}|${s.id}|window" class="num"> j <span class="sub${ji.warn ? ' warn' : ''}">${ji.c}/${s.need} · ${esc(ji.txt)}</span>` : ''}
+    ${s.kind === 'compteur' ? `<span class="sub">${s.count || 0} /</span><input type="number" min="1" value="${s.target || 10}" data-pcf="${p.id}|${s.id}|target" class="num">` : ''}
+    <input type="date" value="${esc(s.due || '')}" data-pcf="${p.id}|${s.id}|due" title="Date cible">
+    <button class="chip" data-pcdel="${p.id}|${s.id}" title="Supprimer">×</button></li>`;
+}
+function vTableau() {
+  const w = needDB('tableau'); if (w) return w;
+  const v = view(), t = today(), H = v.habits || [], C = v.checks || {}, syn = Object.fromEntries((v.synthese || []).slice(1));
+  const startK = (v.created || '').slice(0, 10);
+  const days = []; for (let i = 27; i >= 0; i--) days.push(key(addD(new Date(), -i)));
+  const heat = `<div class="heat">${H.map(h => `<div class="hrow"><span>${esc(h.label)}</span>${days.map(k => `<i class="${k < startK ? 'pre' : (C[k] || {})[h.id] ? 'on' : k === t ? 'now' : 'off'}" title="${k}"></i>`).join('')}</div>`).join('')}</div>`;
+  const kpi = (l, val, s2) => `<div class="kpi"><span class="lbl">${l}</span><b>${esc(String(val))}</b>${s2 ? `<span class="sub">${esc(s2)}</span>` : ''}</div>`;
+  const dec = Math.ceil((parse('2027-05-04') - parse(t)) / DAY);
+  const groups = {}; (v.projects || []).forEach(p => (groups[p.obj] = groups[p.obj] || []).push(p));
+  const objs = Object.keys(groups).sort((a, b) => (groups[b].some(p => p.status === 'actif') - groups[a].some(p => p.status === 'actif')) || a.localeCompare(b));
+  const tree = objs.map(o => {
+    const ps = groups[o], act = ps.filter(p => p.status === 'actif'), all = act.flatMap(p => p.steps), d = all.filter(s => s.done).length, due = OBJ_DUE[o];
+    const late = all.filter(s => !s.done && s.due && s.due < t).length, undated = act.filter(p => !p.steps.some(s => !s.done && s.due)).length;
+    return `<section class="obj"><div class="obj-h"><h2>${esc(o)}</h2><span class="sub">${act.length} projet${act.length > 1 ? 's' : ''} actif${act.length > 1 ? 's' : ''}${ps.length > act.length ? ` · ${ps.length - act.length} en sommeil` : ''}${due ? ` · échéance : ${esc(due[1])}, ${frDay(due[0], { day: 'numeric', month: 'long', year: 'numeric' })} (${Math.ceil((parse(due[0]) - parse(t)) / DAY)} j)` : ''}</span><span class="grow"></span>${late ? `<span class="tag warn">${late} en retard</span>` : ''}${act.length && undated ? `<span class="tag">${undated} sans date</span>` : ''}<span class="sub">${d}/${all.length}</span></div>
+      <div class="bar"><i style="width:${all.length ? Math.round(d / all.length * 100) : 0}%"></i></div>
+      ${ps.map(p => `<details class="pp" ${p.status === 'actif' ? 'open' : ''}><summary><b>${esc(p.name)}</b> <span class="sub">${p.status === 'actif' ? '' : 'en sommeil' + (p.wake ? ' jusqu’au ' + esc(p.wake) : '')} · sert : ${esc(p.sert || '—')}</span><span class="grow"></span><span class="sub">${p.steps.filter(s => s.done).length}/${p.steps.length}</span></summary>
+        <div class="pfields"><label>Nom <input value="${esc(p.name)}" data-pcp="${p.id}|name"></label><label>Objectif <input value="${esc(p.obj)}" data-pcp="${p.id}|obj" list="objlist"></label><label>Sert <input value="${esc(p.sert || '')}" data-pcp="${p.id}|sert"></label>
+        <label>Statut <select data-pcp="${p.id}|status"><option value="actif" ${p.status === 'actif' ? 'selected' : ''}>Actif</option><option value="sommeil" ${p.status === 'sommeil' ? 'selected' : ''}>En sommeil</option><option value="archive" ${p.status === 'archive' ? 'selected' : ''}>Archivé</option></select></label>${p.status === 'sommeil' ? `<label>Réveil <input type="date" value="${esc(p.wake || '')}" data-pcp="${p.id}|wake"></label>` : ''}</div>
+        <ol class="steps" data-droplist="${p.id}">${p.steps.map((s, i) => stepEditor(p, s, i)).join('')}</ol>
+        <form class="addstep" data-pcadd="${p.id}"><input name="t" placeholder="Nouvelle étape"><select name="k"><option value="action">Action</option><option value="jalon">Jalon</option><option value="compteur">Compteur</option></select><input type="date" name="d"><button class="btn small">Ajouter</button></form>
+      </details>`).join('')}</section>`;
+  }).join('');
+  return pcNav('tableau') + `<div class="kpis">${kpi('Grade', syn['grade'] || '—', 'régularité 28 j : ' + (syn['régularité 28 j'] || '—'))}${kpi('Cap', syn['cap (jours sans double manquement)'] ?? '—', 'jours sans deux manquements')}${kpi('Cette semaine', syn['jours tenus (7 j)'] || '—', 'jours tenus')}${kpi('Voyage', (syn['milles'] || 0) + ' milles', syn['port'] || '')}${kpi('DEC', dec + ' jours', 'avant les écrits du 4 mai')}</div>
+  <section class="sec"><div class="sec-h">Fondations, 4 semaines</div>${heat}</section>
+  <datalist id="objlist">${objs.map(o => `<option value="${esc(o)}">`).join('')}</datalist>
+  <div class="row" style="margin:18px 0 6px"><div class="sec-h grow" style="margin:0">Objectifs et projets</div><form class="addstep" data-pcnewproj><input name="n" placeholder="Nouveau projet"><input name="o" placeholder="Objectif" list="objlist"><button class="btn small">Créer</button></form></div>
+  ${tree}`;
+}
+function weekStart(k) { const d = parse(k), w = (d.getDay() + 6) % 7; return key(addD(d, -w)); }
+function vRevue() {
+  const w = needDB('revue'); if (w) return w;
+  const v = view(), t = today(), C = v.checks || {}, H = v.habits || [], since = key(addD(new Date(), -6));
+  const last7 = []; for (let i = 6; i >= 0; i--) last7.push(key(addD(new Date(), -i)));
+  const held7 = last7.filter(k => Object.values(C[k] || {}).filter(Boolean).length >= FLOOR).length;
+  const perH = H.map(h => [h.label, last7.filter(k => (C[k] || {})[h.id]).length]);
+  const act = (v.projects || []).filter(p => p.status === 'actif');
+  const doneSteps = act.flatMap(p => p.steps.filter(s => s.done && (s.doneAt || '').slice(0, 10) >= since).map(s => [p.name, s]));
+  const doneTasks = (v.tasks || []).filter(x => x.done && (x.doneAt || '').slice(0, 10) >= since);
+  const late = (v.tasks || []).filter(x => !x.done && x.due && x.due < t).concat([]), lateSteps = act.flatMap(p => p.steps.filter(s => !s.done && s.due && s.due < t).map(s => [p, s]));
+  const next = []; for (let i = 1; i <= 7; i++) next.push(key(addD(new Date(), i)));
+  const openActions = act.flatMap(p => p.steps.filter(s => !s.done && (!s.kind || s.kind === 'action')).map(s => [p, s]));
+  const tasksBy = k => (v.tasks || []).filter(x => !x.done && x.due === k), stepsBy = k => openActions.filter(([, s]) => s.due === k);
+  const cols = next.map(k => { const n = tasksBy(k).length + stepsBy(k).length; return `<div class="day${n > 3 ? ' over' : ''}" data-dropday="${k}"><div class="dh">${esc(frDay(k, { weekday: 'short', day: 'numeric' }))}<span class="sub">${n}/3</span></div>
+    ${stepsBy(k).map(([p, s]) => `<div class="chipcard" draggable="true" data-dragitem="s|${p.id}|${s.id}"><b>${esc(s.title)}</b><span class="sub">${esc(p.name)}</span></div>`).join('')}
+    ${tasksBy(k).map(x => `<div class="chipcard task" draggable="true" data-dragitem="t|${x.id}"><b>${esc(x.title)}</b><span class="sub">tâche</span></div>`).join('')}
+    <form class="addstep" data-pctask="${k}"><input name="t" placeholder="+ tâche"></form></div>`; }).join('');
+  const pool = openActions.filter(([, s]) => !s.due || s.due < next[0] || s.due > next[6]);
+  const report = `Revue de la semaine du ${frDay(last7[0], { day: 'numeric', month: 'long' })} au ${frDay(t, { day: 'numeric', month: 'long' })}\n\nJours tenus : ${held7}/7 · grade : ${(Object.fromEntries((v.synthese || []).slice(1))['grade']) || '—'}\n${perH.map(([l, n]) => `- ${l} : ${n}/7`).join('\n')}\n\nFait cette semaine :\n${doneSteps.map(([pn, s]) => `- ${pn} : ${s.title}`).concat(doneTasks.map(x => '- ' + x.title)).join('\n') || '- rien de marquant'}\n\nEn retard :\n${lateSteps.map(([p, s]) => `- ${p.name} : ${s.title}`).concat(late.map(x => '- ' + x.title)).join('\n') || '- rien'}\n\nSemaine prochaine :\n${next.map(k => { const it = stepsBy(k).map(([, s]) => s.title).concat(tasksBy(k).map(x => x.title)); return it.length ? `- ${frDay(k, { weekday: 'long' })} : ${it.join(' ; ')}` : ''; }).filter(Boolean).join('\n') || '- à planifier'}`;
+  return pcNav('revue') + `<section class="sec"><div class="sec-h">1. Bilan des 7 derniers jours</div>
+    <div class="kpis">${`<div class="kpi"><span class="lbl">Jours tenus</span><b>${held7}/7</b></div>` + perH.map(([l, n]) => `<div class="kpi"><span class="lbl">${esc(l)}</span><b>${n}/7</b></div>`).join('')}</div>
+    <div class="dbgrid"><div class="card"><span class="t">Fait</span>${doneSteps.map(([pn, s]) => `<div class="sub">✓ ${esc(pn)} : ${esc(s.title)}</div>`).join('') + doneTasks.map(x => `<div class="sub">✓ ${esc(x.title)}</div>`).join('') || '<div class="sub">Rien de coché cette semaine.</div>'}</div>
+    <div class="card"><span class="t">En retard</span>${lateSteps.map(([p, s]) => `<div class="sub warn">${esc(p.name)} : ${esc(s.title)} (prévu le ${esc(s.due)})</div>`).join('') + late.map(x => `<div class="sub warn">${esc(x.title)} (prévu le ${esc(x.due)})</div>`).join('') || '<div class="sub">Rien.</div>'}</div></div></section>
+  <section class="sec"><div class="sec-h">2. Les 7 prochains jours<small>3 au plus par jour · glisse les actions sur un jour</small></div>
+    <div class="week">${cols}</div>
+    <div class="pool" data-dropday=""><span class="lbl">Actions à placer</span>${pool.map(([p, s]) => `<div class="chipcard" draggable="true" data-dragitem="s|${p.id}|${s.id}"><b>${esc(s.title)}</b><span class="sub">${esc(p.name)}${s.due ? ' · prévu le ' + esc(s.due) : ''}</span></div>`).join('') || '<span class="sub">Toutes les actions ouvertes sont placées.</span>'}</div></section>
+  <section class="sec"><div class="sec-h">3. Compte rendu pour ton témoin</div>
+    <textarea id="report" rows="14" style="width:100%">${esc(report)}</textarea>
+    <div class="btns"><label class="f" style="flex:1 1 260px">Adresse de ton témoin<input id="temoin" value="${esc(S.settings.temoin || '')}" placeholder="prenom@exemple.fr"></label><button class="btn soft" data-copyreport>Copier</button><button class="btn gold" data-mailreport>Envoyer par mail</button></div></section>`;
+}
+function vFrise() {
+  const w = needDB('frise'); if (w) return w;
+  const v = view(), t = today(), m0 = weekStart(t), weeks = []; for (let i = 0; i < 12; i++) weeks.push(key(addD(parse(m0), i * 7)));
+  const wk = k => { if (!k) return -1; const i = Math.floor((parse(weekStart(k)) - parse(m0)) / (7 * DAY)); return i; };
+  const act = (v.projects || []).filter(p => p.status === 'actif');
+  const load = weeks.map(() => 0);
+  const rows = act.map(p => {
+    const cells = weeks.map(() => []);
+    p.steps.forEach(s => {
+      if (s.done) return;
+      let k = s.due, proj = false; if (!k && s.kind === 'jalon') { const ji = jalonInfo(v, s); k = ji.date; proj = !!k; }
+      const i = wk(k); if (i >= 0 && i < 12) { cells[i].push([s, proj]); if (!proj) load[i]++; } else if (k && i < 0) cells[0].push([s, false, true]);
+    });
+    const undated = p.steps.filter(s => !s.done && !s.due && (!s.kind || s.kind === 'action')).length;
+    return `<div class="frow"><div class="fname"><b>${esc(p.name)}</b><span class="sub">${esc(p.obj)}${undated ? ` · <span class="warn">${undated} sans date</span>` : ''}</span></div>${cells.map((c, i) => `<div class="fcell" data-dropweek="${weeks[i]}" data-pid="${p.id}">${c.map(([s, proj, late]) => `<div class="fitem${proj ? ' proj' : ''}${late ? ' late' : ''}" ${proj ? '' : `draggable="true" data-dragitem="s|${p.id}|${s.id}"`} title="${esc(s.title)}${s.due ? ' · ' + s.due : ''}">${esc(s.title)}</div>`).join('')}</div>`).join('')}</div>`;
+  }).join('');
+  const fixed = weeks.map((wk0, i) => FIXED.filter(([k]) => weekStart(k) === wk0).map(([, l]) => l).concat((v.tasks || []).filter(x => !x.done && x.due && weekStart(x.due) === wk0).map(x => x.title)));
+  return pcNav('frise') + `<p class="sub">12 semaines. Glisse une étape vers une autre semaine pour changer sa date cible (le jour de la semaine est conservé). En pointillés : jalons projetés au rythme actuel. Une colonne marquée signale une semaine chargée.</p>
+  <div class="frise"><div class="frow head"><div class="fname"></div>${weeks.map((k, i) => `<div class="fcell${load[i] > 5 ? ' over' : ''}"><b>${esc(frDay(k, { day: 'numeric', month: 'short' }))}</b>${load[i] ? `<span class="sub">${load[i]} étape${load[i] > 1 ? 's' : ''}</span>` : ''}</div>`).join('')}</div>
+  <div class="frow fixed"><div class="fname"><b>Échéances</b><span class="sub">rendez-vous, examens</span></div>${fixed.map(f => `<div class="fcell">${f.map(l => `<div class="fitem fix">${esc(l)}</div>`).join('')}</div>`).join('')}</div>${rows}</div>`;
+}
+function bindPC() {
+  const sv = view(); if (!sv) return;
+  const findS = (pid, sid) => { const p = sv.projects.find(x => x.id === pid); return p && p.steps.find(x => x.id === sid); };
+  document.querySelectorAll('[data-pcf]').forEach(el => el.addEventListener('change', () => {
+    const [pid, sid, f] = el.dataset.pcf.split('|'); let v = el.type === 'number' ? +el.value : el.value; const fl = { [f]: v };
+    if (f === 'kind') { if (v === 'jalon') Object.assign(fl, { habit: (sv.habits[0] || {}).id, need: 7, window: 10 }); if (v === 'compteur') Object.assign(fl, { target: 10, count: (findS(pid, sid) || {}).count || 0 }); }
+    if (f === 'due' && !v) fl.due = null;
+    sendOps([{ t: 'step.set', pid, sid, f: fl }]);
+  }));
+  document.querySelectorAll('[data-pcdone]').forEach(el => el.addEventListener('change', () => { const [pid, sid] = el.dataset.pcdone.split('|'); sendOps([{ t: 'step.set', pid, sid, f: { done: el.checked } }]); }));
+  document.querySelectorAll('[data-pcdel]').forEach(el => el.addEventListener('click', () => { const [pid, sid] = el.dataset.pcdel.split('|'); if (confirmDel(el)) sendOps([{ t: 'step.del', pid, sid }]); }));
+  document.querySelectorAll('[data-pcp]').forEach(el => el.addEventListener('change', () => { const [id, f] = el.dataset.pcp.split('|'); sendOps([{ t: 'proj.set', id, f: { [f]: el.value || null } }]); }));
+  document.querySelectorAll('form[data-pcadd]').forEach(fm => fm.addEventListener('submit', e => { e.preventDefault(); const t = fm.t.value.trim(); if (!t) return; const k = fm.k.value, s = { id: uid(), title: t, kind: k === 'action' ? undefined : k, due: fm.d.value || null }; if (k === 'jalon') Object.assign(s, { habit: (sv.habits[0] || {}).id, need: 7, window: 10 }); if (k === 'compteur') Object.assign(s, { target: 10, count: 0 }); sendOps([{ t: 'step.add', pid: fm.dataset.pcadd, s }]); }));
+  document.querySelectorAll('form[data-pcnewproj]').forEach(fm => fm.addEventListener('submit', e => { e.preventDefault(); const n = fm.n.value.trim(); if (!n) return; sendOps([{ t: 'proj.add', p: { id: uid(), name: n, obj: fm.o.value.trim() || 'Divers' } }]); }));
+  document.querySelectorAll('form[data-pctask]').forEach(fm => fm.addEventListener('submit', e => { e.preventDefault(); const t = fm.t.value.trim(); if (!t) return; sendOps([{ t: 'task.add', task: { id: uid(), title: t, due: fm.dataset.pctask } }]); }));
+  // glisser-déposer : réordonner les étapes
+  let drag = null;
+  document.querySelectorAll('[data-dragstep]').forEach(el => { el.addEventListener('dragstart', e => { drag = el; e.dataTransfer.effectAllowed = 'move'; el.classList.add('dragging'); }); el.addEventListener('dragend', () => { el.classList.remove('dragging'); }); });
+  document.querySelectorAll('[data-droplist]').forEach(ol => {
+    ol.addEventListener('dragover', e => { if (!drag || drag.parentNode !== ol) return; e.preventDefault(); const after = [...ol.children].find(c => c !== drag && e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2); ol.insertBefore(drag, after || null); });
+    ol.addEventListener('drop', e => { if (!drag) return; e.preventDefault(); const ids = [...ol.children].map(c => c.dataset.dragstep.split('|')[1]); drag = null; sendOps([{ t: 'step.order', pid: ol.dataset.droplist, ids }]); });
+  });
+  // glisser-déposer : planifier (jour ou semaine)
+  let item = null;
+  document.querySelectorAll('[data-dragitem]').forEach(el => el.addEventListener('dragstart', e => { item = el.dataset.dragitem; e.dataTransfer.effectAllowed = 'move'; }));
+  const dropTo = (el, dateFn) => { el.addEventListener('dragover', e => { if (item) { e.preventDefault(); el.classList.add('hover'); } }); el.addEventListener('dragleave', () => el.classList.remove('hover')); el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('hover'); if (!item) return; const [k, a, b] = item.split('|'), d = dateFn(item); item = null; if (k === 's') sendOps([{ t: 'step.set', pid: a, sid: b, f: { due: d || null } }]); else sendOps([{ t: 'task.set', id: a, f: { due: d || null } }]); }); };
+  document.querySelectorAll('[data-dropday]').forEach(el => dropTo(el, () => el.dataset.dropday));
+  document.querySelectorAll('[data-dropweek]').forEach(el => dropTo(el, it => { const [k, a, b] = it.split('|'); const s = k === 's' ? findS(a, b) : null; const old = s && s.due ? (parse(s.due).getDay() + 6) % 7 : 0; return key(addD(parse(el.dataset.dropweek), old)); }));
+}
+function confirmDel(el) { if (el.dataset.armed) return true; el.dataset.armed = 1; el.textContent = 'Sûr ?'; setTimeout(() => { delete el.dataset.armed; el.textContent = '×'; }, 3000); return false; }
 
 /* ---------- rendu et navigation ---------- */
-const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages], tableau: ['Tableau de bord', vTableau] };
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages], tableau: ['Vue d’ensemble', vTableau], revue: ['Revue de la semaine', vRevue], frise: ['Planning', vFrise] };
 function route() { const def = !native && innerWidth >= 900 && S.settings.relayUrl ? 'tableau' : 'aujourdhui'; const r = (location.hash || '#' + def).slice(1); return ROUTES[r] ? r : def; }
 function render() {
   const r = route(), [title, fn] = ROUTES[r];
@@ -583,9 +738,11 @@ function render() {
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
   const n = triCount(); $('#triCount').textContent = n ? '· ' + n : '';
   const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' de Claude';
-  $('#fab').hidden = r === 'reglages';
+  $('#fab').hidden = ['reglages', 'tableau', 'revue', 'frise'].includes(r);
   if (r === 'trier') bindSwipe();
   if (r === 'reglages') loadVersion();
+  if (r === 'tableau' || r === 'revue' || r === 'frise') bindPC();
+  document.body.classList.toggle('pcwide', r === 'tableau' || r === 'revue' || r === 'frise');
 }
 addEventListener('hashchange', () => { render.later = false; render(); scrollTo(0, 0); });
 document.addEventListener('focusout', () => setTimeout(() => { if (render.later && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { render.later = false; render(); } }, 80));
@@ -741,7 +898,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(), jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -776,6 +933,8 @@ document.addEventListener('click', async e => {
   if ('saverelay' in ds) { S.settings.relayUrl = val('relayUrl'); S.settings.relayToken = val('relayToken'); save(); toast('Relais enregistré'); if (native) pushRelay(true); else { location.hash = '#tableau'; loadDashboard(true); } return; }
   if ('pushrelay' in ds) return pushRelay(true);
   if ('dbreload' in ds) return loadDashboard(true);
+  if ('copyreport' in ds) { navigator.clipboard.writeText(val('report')).then(() => toast('Compte rendu copié')); return; }
+  if ('mailreport' in ds) { S.settings.temoin = val('temoin'); save(); location.href = 'mailto:' + encodeURIComponent(S.settings.temoin) + '?subject=' + encodeURIComponent('Ma semaine — Compas') + '&body=' + encodeURIComponent(val('report')); return; }
   if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
   if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
   if ('prayer' in ds) return prayerSheet();
@@ -811,8 +970,8 @@ render();
 initNotif();
 S.tasks.forEach(t => { if (t.remindAt && !t.done) scheduleTask(t); });
 S.projects.forEach(scheduleWake);
-sync(false); setTimeout(() => pushRelay(false), 4000);
+sync(false); setTimeout(() => { pullCmds(); pushRelay(false); }, 4000);
 addEventListener('online', () => sync(false));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); pullCmds(); } });
 if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
+      url: ${{ steps.d.outputs.page_url || steps.d1.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - run: echo "{\"build\":${{ github.run_number }}}" > www/build.json
@@ -29,5 +29,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: www
+      - id: d1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.d1.outcome == 'failure'
+        run: sleep 45
       - id: d
+        if: steps.d1.outcome == 'failure'
         uses: actions/deploy-pages@v4

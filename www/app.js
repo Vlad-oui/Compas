@@ -153,6 +153,7 @@ if (!S.prayer || (S.prayerV || 1) < 2) { S.prayer = PRAYER; S.prayerV = 2; }
 if (!S.news) S.news = [];
 S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
 if (!S.lib) S.lib = [];
+if (!S.recipes) S.recipes = [];
 if (!S.seals) S.seals = [];
 S.projects.forEach(p => { if (!p.seal) p.seal = sealFor(p.name); });
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
@@ -287,6 +288,8 @@ async function sync(manual) {
     }
     const rowsB = await fetchTab(id, 'Bibliotheque').catch(() => []);
     if (rowsB.length) S.lib = rowsB.filter(r => r.mois && r.type).map(r => ({ mois: r.mois, type: r.type, titre: r.titre || '', auteur: r.auteur || '', texte: r.texte || '', image: r.image || '' }));
+    const rowsR = await fetchTab(id, 'Recettes').catch(() => []);
+    if (rowsR.length) S.recipes = rowsR.filter(r => r.jour && r.lien).map(r => ({ jour: r.jour, repas: r.repas || '', titre: r.titre || '', lien: r.lien, note: r.note || '' }));
     S.lastSync = new Date().toISOString();
     if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
     else if (manual) toast('À jour');
@@ -307,6 +310,7 @@ function vToday() {
   const shopN = S.shop.filter(x => !x.done && (!x.day || x.day <= t)).length;
   return `
   <div class="muse">${od.w && od.w.image ? `<img class="muse-hero" src="${esc(od.w.image)}" alt="${esc(od.w.titre)}" data-zoom="today" onerror="this.remove()">` : ''}<div>${od.w ? `<span class="wt">${esc(od.w.titre)} · ${esc(od.w.auteur.split(',')[0])}</span>` : ''}<div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span><a class="sub" href="#biblio" style="display:inline-block;margin-top:8px;color:var(--gold)">Bibliothèque du mois →</a></div></div>
+  ${cuisineCard()}
   ${capBanner()}
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
     <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
@@ -315,6 +319,11 @@ function vToday() {
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
     ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)} · sert : ${esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>
   <a class="link-row" href="#courses"><span>Courses du jour</span><b>${shopN} article${shopN > 1 ? 's' : ''}</b></a>`;
+}
+function cuisineCard() {
+  const r = (S.recipes || []).filter(x => x.jour === today());
+  if (!r.length) return '';
+  return `<section class="sec"><div class="sec-h">Cuisine du jour<small>recettes</small></div><div class="recipes">${r.map(x => `<a class="recipe" href="${esc(x.lien)}" target="_blank" rel="noopener"><span class="lbl">${esc(x.repas)}</span><b>${esc(x.titre)}</b>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}<span class="go">Ouvrir la fiche →</span></a>`).join('')}</div></section>`;
 }
 function capBanner() {
   const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();
@@ -407,7 +416,7 @@ function vCourses() {
   const ord = (a, b) => (AISLE[(a.aisle || '').toLowerCase()] || 9) - (AISLE[(b.aisle || '').toLowerCase()] || 9) || a.name.localeCompare(b.name);
   const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz'), later = keys.filter(k => !now.includes(k));
   const block = k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`;
-  return `${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
+  return `${cuisineCard()}${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
   ${later.length ? `<details class="sec"><summary class="btn small" style="list-style:none;display:inline-flex;align-items:center">Les jours suivants (${later.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0)} articles)</summary>${later.map(block).join('')}</details>` : ''}
   <button class="btn soft" data-ticket>Photographier un ticket de caisse</button>
   <form class="btns" data-addshop><input name="a" placeholder="Article et quantité" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>

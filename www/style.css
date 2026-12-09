@@ -170,3 +170,8 @@ body.pcwide main,body.pcwide .top{max-width:min(1240px,calc(100vw - 150px))}
 .fcell{min-height:46px;padding:4px;border-radius:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:3px;font-size:12px}.frow.head .fcell{background:none;font-size:12px}.fcell.over{box-shadow:inset 0 -3px 0 #e8a08f}
 .fitem{padding:3px 6px;border-radius:5px;background:rgba(216,181,106,.22);cursor:grab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fitem.proj{background:none;border:1px dashed rgba(143,211,232,.7);cursor:default}.fitem.late{background:rgba(200,90,80,.35)}.fitem.fix{background:rgba(143,211,232,.2);cursor:default;white-space:normal}
 #report{background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(216,181,106,.25);border-radius:10px;padding:10px;font:15px/1.5 Garamond,serif}
+
+.habit.meal{cursor:default}.mchips{display:flex;gap:6px;margin-top:8px}
+.mchip{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;border:1px solid rgba(214,178,94,.35);border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mchip b{font-size:.82rem}.mchip small{font-size:.72rem;opacity:.7}
+.mchip.c{background:rgba(214,178,94,.22);border-color:var(--gold)}.mchip.d{border-style:dashed;border-color:var(--gold)}

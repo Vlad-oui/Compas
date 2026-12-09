@@ -45,6 +45,13 @@ const MARKS = [10, 25, 50, 100, 200, 365, 500, 1000];
 const FLOOR = 4; // cases pour qu'un jour soit tenu
 const startKey = () => (S.created || new Date().toISOString()).slice(0, 10);
 const nChecks = k => Object.values(S.checks[k] || {}).filter(Boolean).length;
+const MEAL = { c: 'cuisiné', d: 'dehors' };
+function meals(k) { S.meals = S.meals || {}; if (!S.meals[k]) { const on = (S.checks[k] || {}).cuisine; S.meals[k] = on ? { m: 'c', s: 'c' } : { m: '', s: '' }; } return S.meals[k]; }
+function outings(k) { let n = 0; for (let i = 0; i < 7; i++) { const d = (S.meals || {})[key(addD(parse(k), -i))]; if (d) n += (d.m === 'd') + (d.s === 'd'); } return n; }
+function mealTile(t, ck) {
+  const m = meals(t), chip = (w, l) => `<button class="mchip${m[w] ? ' ' + m[w] : ''}" data-meal="${w}"><b>${l}</b><small>${MEAL[m[w]] || 'à faire'}</small></button>`, o = outings(t);
+  return `<div class="habit meal${ck.cuisine ? ' on' : ''}"><span class="box"></span><span>Cuisine midi et soir<small class="sub" style="display:block">Toucher : cuisiné, puis dehors${o ? ' · ' + o + ' dehors sur 7 j' : ''}</small><span class="mchips">${chip('m', 'Midi')}${chip('s', 'Soir')}</span></span></div>`;
+}
 const held = k => nChecks(k) >= FLOOR;
 function chain() { // « jamais deux jours de suite » : jours écoulés depuis le dernier double manquement
   const st = startKey(); let n = 0, miss = 0;
@@ -331,7 +338,7 @@ function vToday() {
   return `
   <div class="muse">${od.w && od.w.image ? `<img class="muse-hero" src="${esc(od.w.image)}" alt="${esc(od.w.titre)}" data-zoom="today" onerror="this.remove()">` : ''}<div>${od.w ? `<span class="wt">${esc(od.w.titre)} · ${esc(od.w.auteur.split(',')[0])}</span>` : ''}<div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span><a class="sub" href="#biblio" style="display:inline-block;margin-top:8px;color:var(--gold)">Bibliothèque du mois →</a></div></div>
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
-    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div><button class="linkish" data-yesterday>Oubli d’hier ?</button></section>
+    <div class="grid2">${S.habits.map(h => h.id === 'cuisine' ? mealTile(t, ck) : `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div><button class="linkish" data-yesterday>Oubli d’hier ?</button></section>
   <section class="sec"><div class="sec-h">À faire</div>
     ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
@@ -898,9 +905,10 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport],[data-meal]');
   if (!el) return;
   const ds = el.dataset, t = today();
+  if (ds.meal) { const m = meals(t), c = S.checks[t] = S.checks[t] || {}, was = held(t); m[ds.meal] = { '': 'c', c: 'd', d: '' }[m[ds.meal] || '']; c.cuisine = !!(m.m && m.s && (m.m === 'c' || m.s === 'c')); const jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(), jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
   if (ds.task) { const x = findTask(ds.task); x.done = !x.done; x.doneAt = x.done ? new Date().toISOString() : null; touch(x); scheduleTask(x); save(); render(); return; }
   if (ds.step) { const [pid, sid] = ds.step.split('|'), p = findProj(pid), s = p.steps.find(z => z.id === sid); s.done = !s.done; s.doneAt = s.done ? new Date().toISOString() : null; const nx = nextStep(p); if (nx) touch(nx); save(); render(); if (s.done) toast(nx ? 'Suivante : ' + nx.title : 'Projet sans étape restante'); return; }

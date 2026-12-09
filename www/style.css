@@ -131,3 +131,4 @@ button.recipe{font:inherit;text-align:left;cursor:pointer}
 .rstep .n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-family:Playfair,serif;font-weight:700;color:#1a1410;background:var(--gold)}
 .rstep.done{opacity:.45}.rstep.done .n{background:#6b6b6b}.rstep b{color:var(--goldl)}.rstep .btn{margin-top:6px}
 .rbox{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(216,181,106,.08);font-size:16px}.rbox.ok{background:rgba(110,170,110,.12)}.rbox.ko{background:rgba(200,90,80,.12)}.rbox b{display:block;font-family:Playfair,serif;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.anec p{margin:6px 0 0;font-size:17px;line-height:1.45}.anec>div{padding:14px 18px}

@@ -168,7 +168,7 @@ if ((S.stepsV || 1) < 2) {
 autoJalons();
 if (!S.seals) S.seals = [];
 S.projects.forEach(p => { if (!p.seal) p.seal = sealFor(p.name); });
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } scheduleRelay(); };
 save();
 
 /* ---------- interface de base ---------- */
@@ -489,11 +489,42 @@ function vReglages() {
   <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
   <button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
   ${native ? `<div class="btns"><button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
+  <div class="sec-h">Relais vers Claude</div>
+  <p class="sub">Envoie ton avancement (fondations, projets, tâches) vers ton tableur privé, que Claude lit à la demande et que le tableau de bord du PC affiche. Envoi automatique après chaque changement, quand il y a du réseau.</p>
+  <label class="f">Adresse du relais<input id="relayUrl" value="${esc(S.settings.relayUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <label class="f">Jeton<input id="relayToken" value="${esc(S.settings.relayToken || '')}"></label>
+  <div class="btns"><button class="btn soft" data-saverelay>Enregistrer</button><button class="btn" data-pushrelay>Envoyer maintenant</button></div>
+  <p class="sub">${S.relayAt ? 'Dernier envoi : ' + esc(new Date(S.relayAt).toLocaleString('fr-FR')) : 'Jamais envoyé.'}</p>
   <div class="sec-h">Sauvegarde</div>
   <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
   <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
   <div class="sec-h">Version</div><p class="sub" id="ver">Compas V1</p><div class="btns"><button class="btn small" data-update>Chercher une mise à jour</button></div>`;
 }
+
+/* ---------- relais d'état (Claude et tableau de bord du PC) ---------- */
+function snapshot() {
+  const t = today(), g = grade(), c = chain(), m = miles(), pr = promises(), r7 = regularity(7);
+  const days = []; for (let i = 59; i >= 0; i--) { const k = key(addD(new Date(), -i)); if (k < startKey()) continue; const d = S.checks[k] || {}; days.push([k].concat(S.habits.map(h => d[h.id] ? 1 : 0), [nChecks(k), held(k) ? 'oui' : 'non'])); }
+  const synthese = [['clé', 'valeur'], ['mise à jour', new Date().toISOString()], ['grade', g.name], ['régularité 28 j', Math.round(g.r.rate * 100) + ' %'], ['jours tenus (7 j)', r7.kept + '/' + Math.max(r7.tot, 1)], ['cap (jours sans double manquement)', c.n], ['milles', m], ['port', port(m).here[1]], ['sceaux', S.seals.length], ['tâches datées tenues (28 j)', pr.kept + ' à temps, ' + pr.late + ' en retard, ' + pr.open + ' non faites'], ['fondations du jour', nChecks(t) + '/' + S.habits.length]];
+  const projets = [['projet', 'statut', 'étape', 'type', 'fait', 'progression', 'fait le']];
+  S.projects.forEach(p => p.steps.forEach(st => { const pg = stepProgress(st); projets.push([p.name, p.status, st.title, st.kind || 'action', st.done ? 'oui' : 'non', pg ? pg[0] + '/' + pg[1] : '', (st.doneAt || '').slice(0, 10)]); }));
+  const taches = [['titre', 'échéance', 'fait', 'fait le', 'en retard']].concat(S.tasks.slice(-80).map(x => [x.title, x.due || '', x.done ? 'oui' : 'non', (x.doneAt || '').slice(0, 10), !x.done && x.due && x.due < t ? 'oui' : '']));
+  const etat = { at: new Date().toISOString(), habits: S.habits, checks: Object.fromEntries(Object.entries(S.checks).filter(([k]) => k >= key(addD(new Date(), -120)))), projects: S.projects, tasks: S.tasks.slice(-150), seals: S.seals, created: S.created, sleep: (S.sleep || []).slice(-60), synthese };
+  return { token: S.settings.relayToken, synthese, jours: [['date'].concat(S.habits.map(h => h.label), ['total', 'tenu'])].concat(days), projets, taches, etat };
+}
+var relayTimer = null, relayBusy = false;
+async function pushRelay(manual) {
+  const u = S.settings.relayUrl; if (!u || !S.settings.relayToken) { if (manual) toast('Relais non configuré'); return; }
+  if (relayBusy) return; relayBusy = true;
+  try {
+    const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(snapshot()) });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) { S.relayAt = new Date().toISOString(); localStorage.setItem(STORE, JSON.stringify(S)); if (manual) toast('État envoyé à Claude'); } else if (manual) toast('Refusé : vérifie le jeton');
+  } catch (e) { if (manual) toast('Envoi impossible (réseau ?)'); }
+  relayBusy = false;
+}
+window.compasSnapshot = () => snapshot();
+function scheduleRelay() { clearTimeout(relayTimer); relayTimer = setTimeout(() => pushRelay(false), 15000); }
 
 /* ---------- rendu et navigation ---------- */
 const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages] };
@@ -665,7 +696,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(), jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -697,6 +728,8 @@ document.addEventListener('click', async e => {
   if (ds.delshop) { S.shop = S.shop.filter(z => z.id !== ds.delshop); save(); render(); return; }
   if ('sync' in ds) return sync(true);
   if ('clearshop' in ds) { S.shop = S.shop.filter(z => !z.done); save(); render(); return; }
+  if ('saverelay' in ds) { S.settings.relayUrl = val('relayUrl'); S.settings.relayToken = val('relayToken'); save(); toast('Relais enregistré'); pushRelay(true); return; }
+  if ('pushrelay' in ds) return pushRelay(true);
   if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
   if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
   if ('prayer' in ds) return prayerSheet();
@@ -732,7 +765,7 @@ render();
 initNotif();
 S.tasks.forEach(t => { if (t.remindAt && !t.done) scheduleTask(t); });
 S.projects.forEach(scheduleWake);
-sync(false);
+sync(false); setTimeout(() => pushRelay(false), 4000);
 addEventListener('online', () => sync(false));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); } });
 if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

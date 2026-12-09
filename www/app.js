@@ -329,9 +329,11 @@ const lines = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolea
 function recipeSheet(i) {
   const x = S.recipes[i]; if (!x) return;
   const k = 'r:' + x.jour + ':' + x.repas, st = (S.rdone = S.rdone || {})[k] = (S.rdone || {})[k] || {};
-  const steps = lines(x.etapes).map((t, j) => {
-    const m = t.match(/^([^:]{2,40})\s:\s(.*)$/), min = (t.match(/⏱\s*(\d+)\s*min/) || [])[1];
-    return `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + 1}</span><div>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(t)}${min ? ` <button class="btn small" data-timer="${min}" data-tlabel="${esc((m ? m[1] : x.titre))}">Minuteur ${min} min</button>` : ''}</div></div>`;
+  const steps = lines(x.etapes).map((t0, j) => {
+    const tm = t0.match(/⏱\s*(\d+)\s*min(?:\s*\[([^\]]+)\])?/), min = tm ? +tm[1] : 0;
+    const alerts = tm && tm[2] ? tm[2].split(';').map(a => a.match(/^\s*(\d+)\s*:\s*(.+?)\s*$/)).filter(Boolean).map(a => [+a[1], a[2]]) : [];
+    const t = t0.replace(/\s*\[[^\]]*\]/, ''), m = t.match(/^([^:]{2,40})\s:\s(.*)$/);
+    return `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + 1}</span><div>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(t)}${alerts.length ? `<ul class="ralerts">${alerts.map(a => `<li>à ${a[0]} min : ${esc(a[1])}</li>`).join('')}</ul>` : ''}${min ? ` <button class="btn small" data-timer="${min}" data-tj="${j}" data-alerts="${esc(JSON.stringify(alerts))}" data-tlabel="${esc((m ? m[1] : x.titre))}">Minuteur ${min} min</button>` : ''}</div></div>`;
   }).join('');
   const ing = lines(x.ingredients).map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}> ${esc(t)}</label>`).join('');
   openSheet(`<div class="recipe-full"><span class="kicker">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><h2>${esc(x.titre)}</h2>
@@ -342,7 +344,19 @@ function recipeSheet(i) {
   const sh = $('#sheet');
   sh.querySelectorAll('[data-rstep]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-timer]')) return; const j = el.dataset.rstep; st['s' + j] = !st['s' + j]; el.classList.toggle('done', st['s' + j]); save(); }));
   sh.querySelectorAll('[data-ring]').forEach(el => el.addEventListener('change', () => { st['i' + el.dataset.ring] = el.checked; save(); }));
-  sh.querySelectorAll('[data-timer]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); const n = +el.dataset.timer; notifyAt(9000 + Math.floor(Math.random() * 900), 'Minuteur : ' + el.dataset.tlabel, n + ' min écoulées', new Date(Date.now() + n * 60000), 'cloche'); el.textContent = 'Sonne à ' + new Date(Date.now() + n * 60000).toTimeString().slice(0, 5); el.disabled = true; }));
+  const tick = () => sh.querySelectorAll('[data-timer]').forEach(el => {
+    const t0 = st['t' + el.dataset.tj]; if (!t0) return; const n = +el.dataset.timer, left = Math.round((t0 + n * 60000 - Date.now()) / 1000);
+    el.disabled = true; el.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} restantes` : 'Terminé';
+    const al = JSON.parse(el.dataset.alerts || '[]'), lis = el.parentNode.querySelectorAll('.ralerts li'); al.forEach((a, k) => lis[k] && lis[k].classList.toggle('past', Date.now() >= t0 + a[0] * 60000));
+  });
+  sh.querySelectorAll('[data-timer]').forEach(el => el.addEventListener('click', e => {
+    e.stopPropagation(); const n = +el.dataset.timer, t0 = Date.now(), base = 9000 + (+el.dataset.tj) * 20;
+    st['t' + el.dataset.tj] = t0; save();
+    notifyAt(base, 'Minuteur : ' + el.dataset.tlabel, n + ' min écoulées', new Date(t0 + n * 60000), 'cloche');
+    JSON.parse(el.dataset.alerts || '[]').forEach((a, k) => notifyAt(base + 1 + k, a[1], 'À ' + a[0] + ' min (' + el.dataset.tlabel + ')', new Date(t0 + a[0] * 60000), 'cloche'));
+    tick();
+  }));
+  tick(); clearInterval(window.__rt); window.__rt = setInterval(() => { if (!document.body.contains(sh) || !sh.querySelector('[data-timer]')) return clearInterval(window.__rt); tick(); }, 1000);
 }
 function capBanner() {
   const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();

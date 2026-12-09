@@ -514,6 +514,7 @@ function snapshot() {
 }
 var relayTimer = null, relayBusy = false;
 async function pushRelay(manual) {
+  if (!native) { if (manual) toast('Sur le PC, le tableau de bord lit le téléphone ; il n’envoie rien.'); return; } // seul le téléphone fait foi
   const u = S.settings.relayUrl; if (!u || !S.settings.relayToken) { if (manual) toast('Relais non configuré'); return; }
   if (relayBusy) return; relayBusy = true;
   try {
@@ -526,9 +527,53 @@ async function pushRelay(manual) {
 window.compasSnapshot = () => snapshot();
 function scheduleRelay() { clearTimeout(relayTimer); relayTimer = setTimeout(() => pushRelay(false), 15000); }
 
+/* ---------- tableau de bord (PC) : relit l'état envoyé par le téléphone ---------- */
+let DB = null, dbLoading = false;
+async function loadDashboard(force) {
+  const u = S.settings.relayUrl, tk = S.settings.relayToken; if (!u || !tk || dbLoading) return;
+  if (DB && !force && Date.now() - DB.loaded < 60000) return;
+  dbLoading = true;
+  try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tk)); const j = await r.json(); if (j.ok && j.etat) { DB = Object.assign(j.etat, { loaded: Date.now() }); try { localStorage.setItem('compas.db', JSON.stringify(DB)); } catch (e) {} } else toast('Tableau de bord : jeton refusé'); }
+  catch (e) { toast('Tableau de bord : relais injoignable'); }
+  dbLoading = false; if (route() === 'tableau') render();
+}
+function vTableau() {
+  if (!S.settings.relayUrl) return `<div class="empty">Renseigne l’adresse et le jeton du relais dans Réglages (les mêmes que sur le téléphone).</div>`;
+  if (!DB) { try { DB = JSON.parse(localStorage.getItem('compas.db') || 'null'); } catch (e) {} }
+  loadDashboard(false);
+  if (!DB) return '<div class="empty">Chargement de l’état du téléphone…</div>';
+  const t = today(), H = DB.habits || [], C = DB.checks || {}, syn = Object.fromEntries((DB.synthese || []).slice(1));
+  const days = []; for (let i = 41; i >= 0; i--) days.push(key(addD(new Date(), -i)));
+  const startK = (DB.created || '').slice(0, 10) || days[0];
+  const cell = (k, h) => k < startK ? 'pre' : (C[k] || {})[h] ? 'on' : k === t ? 'now' : 'off';
+  const heat = `<div class="heat"><div class="hrow head"><span></span>${days.map((k, i) => `<i title="${k}">${i % 7 === 0 ? k.slice(8) : ''}</i>`).join('')}</div>${H.map(h => `<div class="hrow"><span>${esc(h.label)}</span>${days.map(k => `<i class="${cell(k, h.id)}" title="${k}"></i>`).join('')}</div>`).join('')}<div class="hrow"><span><b>Jour tenu</b></span>${days.map(k => { const n = Object.values(C[k] || {}).filter(Boolean).length; return `<i class="${k < startK ? 'pre' : n >= FLOOR ? 'held' : k === t ? 'now' : 'off'}" title="${k} : ${n}"></i>`; }).join('')}</div></div>`;
+  let hist = 0; for (let i = 0; i <= 14; i++) { if (key(addD(new Date(), -i)) >= startK) hist++; }
+  const rate = id => { let n = 0, d = 0; for (let i = 0; i < 14; i++) { const k = key(addD(new Date(), -i)); if (k < startK) break; d++; if ((C[k] || {})[id]) n++; } return d ? n / d : 0; };
+  const cnt = (id, w) => { let n = 0; for (let i = 0; i < w; i++) if ((C[key(addD(new Date(), -i))] || {})[id]) n++; return n; };
+  const proj = (DB.projects || []).filter(p => p.status === 'actif').map(p => {
+    const rows = p.steps.map(st => {
+      let pg = '', proj = '';
+      if (st.kind === 'jalon') { const c = Math.min(cnt(st.habit, st.window), st.need), r = rate(st.habit); pg = `${c}/${st.need}`; if (!st.done && hist < 5) proj = 'projection dans ' + (5 - hist) + ' jour' + (5 - hist > 1 ? 's' : '') + ' (pas assez de recul)'; else if (!st.done) proj = r * st.window >= st.need ? `à ce rythme (${Math.round(r * 100)} %) : vers le ${frDay(key(addD(new Date(), Math.ceil((st.need - c) / Math.max(r, .01)))), { day: 'numeric', month: 'long' })}` : `à ce rythme (${Math.round(r * 100)} %), pas atteignable : il faut ${Math.ceil(st.need / st.window * 100)} %`; }
+      else if (st.kind === 'compteur') pg = `${Math.min(st.count || 0, st.target)}/${st.target}`;
+      return `<tr class="${st.done ? 'done' : ''}"><td>${st.done ? '✓' : st.kind === 'jalon' ? '◷' : st.kind === 'compteur' ? '#' : '○'}</td><td>${esc(st.title)}</td><td>${pg}</td><td class="sub">${st.done ? 'fait le ' + esc((st.doneAt || '').slice(0, 10)) : esc(proj)}</td></tr>`;
+    }).join('');
+    const d = p.steps.filter(x => x.done).length;
+    return `<div class="card dbp"><div class="row"><h3 class="grow" style="margin:0">${esc(p.name)}</h3><span class="sub">${d}/${p.steps.length}</span></div><div class="bar"><i style="width:${p.steps.length ? Math.round(d / p.steps.length * 100) : 0}%"></i></div><table class="dbt">${rows}</table></div>`;
+  }).join('');
+  const late = (DB.tasks || []).filter(x => !x.done && x.due && x.due < t);
+  const dec = Math.ceil((parse('2027-05-04') - parse(t)) / DAY), ins = Math.ceil((parse('2027-02-28') - parse(t)) / DAY);
+  const kpi = (l, v, s2) => `<div class="kpi"><span class="lbl">${l}</span><b>${esc(String(v))}</b>${s2 ? `<span class="sub">${esc(s2)}</span>` : ''}</div>`;
+  return `<p class="sub">État du téléphone au ${esc(new Date(DB.at).toLocaleString('fr-FR'))} · <button class="linkish" data-dbreload>Actualiser</button></p>
+  <div class="kpis">${kpi('Grade', syn['grade'] || '—', 'régularité 28 j : ' + (syn['régularité 28 j'] || '—'))}${kpi('Cap', syn['cap (jours sans double manquement)'] ?? '—', 'jours sans deux manquements')}${kpi('Cette semaine', syn['jours tenus (7 j)'] || '—', 'jours tenus')}${kpi('Voyage', (syn['milles'] || 0) + ' milles', syn['port'] || '')}${kpi('DEC', dec + ' jours', 'écrits du 4 mai · inscription : ' + ins + ' j')}</div>
+  <section class="sec"><div class="sec-h">Fondations, 6 dernières semaines</div>${heat}</section>
+  <section class="sec"><div class="sec-h">Projets actifs</div><div class="dbgrid">${proj}</div></section>
+  <section class="sec"><div class="sec-h">Tâches en retard<small>${late.length}</small></div>${late.map(x => `<div class="card"><span class="t">${esc(x.title)}</span><span class="sub">prévue le ${esc(x.due)}</span></div>`).join('') || '<div class="empty">Aucune.</div>'}</section>
+  <section class="sec"><div class="sec-h">Engagements</div><p class="sub">${esc(syn['tâches datées tenues (28 j)'] || '')}</p></section>`;
+}
+
 /* ---------- rendu et navigation ---------- */
-const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages] };
-function route() { const r = (location.hash || '#aujourdhui').slice(1); return ROUTES[r] ? r : 'aujourdhui'; }
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages], tableau: ['Tableau de bord', vTableau] };
+function route() { const def = !native && innerWidth >= 900 && S.settings.relayUrl ? 'tableau' : 'aujourdhui'; const r = (location.hash || '#' + def).slice(1); return ROUTES[r] ? r : def; }
 function render() {
   const r = route(), [title, fn] = ROUTES[r];
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#view') && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) { render.later = true; return; }
@@ -696,7 +741,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(), jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -728,8 +773,9 @@ document.addEventListener('click', async e => {
   if (ds.delshop) { S.shop = S.shop.filter(z => z.id !== ds.delshop); save(); render(); return; }
   if ('sync' in ds) return sync(true);
   if ('clearshop' in ds) { S.shop = S.shop.filter(z => !z.done); save(); render(); return; }
-  if ('saverelay' in ds) { S.settings.relayUrl = val('relayUrl'); S.settings.relayToken = val('relayToken'); save(); toast('Relais enregistré'); pushRelay(true); return; }
+  if ('saverelay' in ds) { S.settings.relayUrl = val('relayUrl'); S.settings.relayToken = val('relayToken'); save(); toast('Relais enregistré'); if (native) pushRelay(true); else { location.hash = '#tableau'; loadDashboard(true); } return; }
   if ('pushrelay' in ds) return pushRelay(true);
+  if ('dbreload' in ds) return loadDashboard(true);
   if ('savesheet' in ds) { let v = val('sheetId'); const m = v.match(/\/d\/([A-Za-z0-9_-]+)/); if (m) v = m[1]; S.settings.sheetId = v; save(); toast('Tableur enregistré'); sync(true); return; }
   if ('point' in ds) { S.settings.point = !S.settings.point; save(); schedulePoint(); render(); return; }
   if ('prayer' in ds) return prayerSheet();

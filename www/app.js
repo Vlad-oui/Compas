@@ -289,7 +289,7 @@ async function sync(manual) {
     const rowsB = await fetchTab(id, 'Bibliotheque').catch(() => []);
     if (rowsB.length) S.lib = rowsB.filter(r => r.mois && r.type).map(r => ({ mois: r.mois, type: r.type, titre: r.titre || '', auteur: r.auteur || '', texte: r.texte || '', image: r.image || '' }));
     const rowsR = await fetchTab(id, 'Recettes').catch(() => []);
-    if (rowsR.length) S.recipes = rowsR.filter(r => r.jour && r.lien).map(r => ({ jour: r.jour, repas: r.repas || '', titre: r.titre || '', lien: r.lien, note: r.note || '' }));
+    if (rowsR.length) S.recipes = rowsR.filter(r => r.jour && (r.lien || r.etapes)).map(r => ({ jour: r.jour, repas: r.repas || '', titre: r.titre || '', lien: r.lien || '', note: r.note || '', duree: r.duree || '', ingredients: r.ingredients || '', etapes: r.etapes || '', reussi: r.reussi || '', piege: r.piege || '', conserver: r.conserver || '' }));
     S.lastSync = new Date().toISOString();
     if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
     else if (manual) toast('À jour');
@@ -323,7 +323,29 @@ function vToday() {
 function cuisineCard() {
   const r = (S.recipes || []).filter(x => x.jour === today());
   if (!r.length) return '';
-  return `<section class="sec"><div class="sec-h">Cuisine du jour<small>recettes</small></div><div class="recipes">${r.map(x => `<a class="recipe" href="${esc(x.lien)}" target="_blank" rel="noopener"><span class="lbl">${esc(x.repas)}</span><b>${esc(x.titre)}</b>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}<span class="go">Ouvrir la fiche →</span></a>`).join('')}</div></section>`;
+  return `<section class="sec"><div class="sec-h">Cuisine du jour<small>recettes</small></div><div class="recipes">${r.map(x => {
+    const i = S.recipes.indexOf(x), inner = `<span class="lbl">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><b>${esc(x.titre)}</b>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}<span class="go">Ouvrir la recette →</span>`;
+    return x.etapes ? `<button class="recipe" data-recipe="${i}">${inner}</button>` : `<a class="recipe" href="${esc(x.lien)}" target="_blank" rel="noopener">${inner}</a>`;
+  }).join('')}</div></section>`;
+}
+const lines = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+function recipeSheet(i) {
+  const x = S.recipes[i]; if (!x) return;
+  const k = 'r:' + x.jour + ':' + x.repas, st = (S.rdone = S.rdone || {})[k] = (S.rdone || {})[k] || {};
+  const steps = lines(x.etapes).map((t, j) => {
+    const m = t.match(/^([^:]{2,40})\s:\s(.*)$/), min = (t.match(/⏱\s*(\d+)\s*min/) || [])[1];
+    return `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + 1}</span><div>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(t)}${min ? ` <button class="btn small" data-timer="${min}" data-tlabel="${esc((m ? m[1] : x.titre))}">Minuteur ${min} min</button>` : ''}</div></div>`;
+  }).join('');
+  const ing = lines(x.ingredients).map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}> ${esc(t)}</label>`).join('');
+  openSheet(`<div class="recipe-full"><span class="kicker">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><h2>${esc(x.titre)}</h2>
+  ${ing ? `<div class="dayh">Sortir et peser</div><div class="rings">${ing}</div>` : ''}
+  <div class="dayh">Étapes</div><div class="rsteps">${steps}</div>
+  ${x.reussi ? `<div class="rbox ok"><b>C’est réussi si</b> ${esc(x.reussi)}</div>` : ''}${x.piege ? `<div class="rbox ko"><b>Piège</b> ${esc(x.piege)}</div>` : ''}${x.conserver ? `<div class="rbox"><b>À garder</b> ${esc(x.conserver)}</div>` : ''}
+  <div class="btns"><button class="btn gold" data-do="close">Fermer</button>${x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Diapositive</a>` : ''}</div></div>`);
+  const sh = $('#sheet');
+  sh.querySelectorAll('[data-rstep]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-timer]')) return; const j = el.dataset.rstep; st['s' + j] = !st['s' + j]; el.classList.toggle('done', st['s' + j]); save(); }));
+  sh.querySelectorAll('[data-ring]').forEach(el => el.addEventListener('change', () => { st['i' + el.dataset.ring] = el.checked; save(); }));
+  sh.querySelectorAll('[data-timer]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); const n = +el.dataset.timer; notifyAt(9000 + Math.floor(Math.random() * 900), 'Minuteur : ' + el.dataset.tlabel, n + ' min écoulées', new Date(Date.now() + n * 60000), 'cloche'); el.textContent = 'Sonne à ' + new Date(Date.now() + n * 60000).toTimeString().slice(0, 5); el.disabled = true; }));
 }
 function capBanner() {
   const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();
@@ -604,7 +626,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(); save(); render(); if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -616,6 +638,7 @@ document.addEventListener('click', async e => {
   if (ds.block) return unblock(ds.block);
   if ('newproj' in ds) return projectSheet(null);
   if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
+  if ('recipe' in ds) return recipeSheet(+ds.recipe);
   if (ds.accompli) { const p = findProj(ds.accompli); return openSheet(`<h2>${esc(p.name)} accompli ?</h2><div style="display:flex;gap:14px;align-items:center">${wax(p.seal[1], true, true)}<div><b>Sceau : ${esc(p.seal[0])}</b><p class="sub">Appose-le seulement si l’engagement est vraiment tenu.</p></div></div><label class="f">Nom du sceau<input id="sn" value="${esc(p.seal[0])}"></label><div class="btns"><button class="btn gold" data-do="seal">Apposer le sceau</button><button class="btn" data-do="close">Pas encore</button></div>`, () => { p.seal = [val('sn') || p.seal[0], p.seal[1]]; p.sealed = new Date().toISOString(); p.status = 'archive'; openProj = null; save(); closeSheet(); location.hash = '#bord'; toast('Sceau apposé : ' + p.seal[0]); }); }
   if (ds.archive) { findProj(ds.archive).status = 'archive'; openProj = null; save(); render(); toast('Archivé'); return; }
   if (ds.delstep) { const [pid, sid] = ds.delstep.split('|'), p = findProj(pid); p.steps = p.steps.filter(z => z.id !== sid); save(); render(); return; }

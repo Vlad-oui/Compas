@@ -133,3 +133,6 @@ button.recipe{font:inherit;text-align:left;cursor:pointer}
 .rbox{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(216,181,106,.08);font-size:16px}.rbox.ok{background:rgba(110,170,110,.12)}.rbox.ko{background:rgba(200,90,80,.12)}.rbox b{display:block;font-family:Playfair,serif;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
 .anec p{margin:6px 0 0;font-size:17px;line-height:1.45}.anec>div{padding:14px 18px}
 .ralerts{margin:6px 0 0;padding-left:18px;font-size:15px;color:#bfeeff}.ralerts li.past{opacity:.45;text-decoration:line-through}
+.linkish{background:none;border:0;padding:6px 0;margin-top:4px;font:inherit;font-size:14px;color:var(--mute);text-decoration:underline;cursor:pointer}
+.kind{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--gold);color:var(--gold);font-size:14px}
+.next .bar{margin-top:6px}

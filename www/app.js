@@ -75,7 +75,7 @@ function promises() { // engagements datés envers moi-même sur 28 jours
 }
 function awardSeals() { // sceaux d'habitude, attribués automatiquement aux paliers
   const c = counters(); let got = [];
-  S.habits.forEach(h => MARKS.forEach(m => { const id = 'h:' + h.id + ':' + m; if (c[h.id] >= m && !S.seals.some(z => z.id === id)) { const z = { id, name: m + ' ' + word(h), glyph: String(m), at: new Date().toISOString() }; S.seals.push(z); got.push(z); } }));
+  if (false) S.habits.forEach(h => MARKS.forEach(m => { const id = 'h:' + h.id + ':' + m; if (c[h.id] >= m && !S.seals.some(z => z.id === id)) { const z = { id, name: m + ' ' + word(h), glyph: String(m), at: new Date().toISOString() }; S.seals.push(z); got.push(z); } }));
   const ch = chain().n; [7, 30, 100, 365].forEach(m => { const id = 'c:' + m; if (ch >= m && !S.seals.some(z => z.id === id)) { const z = { id, name: m + ' jours de cap tenu', glyph: '✠', at: new Date().toISOString() }; S.seals.push(z); got.push(z); } });
   return got;
 }
@@ -154,6 +154,18 @@ if (!S.news) S.news = [];
 S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
 if (!S.lib) S.lib = [];
 if (!S.recipes) S.recipes = [];
+if ((S.stepsV || 1) < 2) {
+  const A = t => ({ title: t }), J = (t, habit, need, window) => ({ title: t, kind: 'jalon', habit, need, window }), C = (t, target) => ({ title: t, kind: 'compteur', target, count: 0 });
+  const PLAN = {
+    'Sommeil': [A('Régler les alarmes 7 h et 22 h 30'), A('Choisir un endroit hors de la chambre pour le téléphone'), J('7 levers à 7 h sur 10 jours', 'lever', 7, 10), J('7 arrêts à 22 h 30 sur 10 jours', 'arret', 7, 10), J('21 levers à 7 h sur 28 jours', 'lever', 21, 28)],
+    'Cuisine': [J('Cuisiner midi et soir 5 jours sur 7', 'cuisine', 5, 7), A('Noter le repas du samedi dans le Journal'), J('Cuisiner midi et soir 20 jours sur 28', 'cuisine', 20, 28)],
+    'Sport': [A('Retourner au Fitness Park lundi'), C('Séances au Fitness Park', 12), J('Bouger 6 jours sur 7', 'sport', 6, 7), C('Pesées hebdomadaires', 4)],
+    'Code de la route': [A('Demander le numéro NEPH sur France Titres'), A('Acheter le Code de la route Michelin 2026'), C('Séries d’entraînement', 20), A('Réserver l’examen')]
+  };
+  S.projects.forEach(p => { const pl = PLAN[p.name]; if (!pl) return; const old = p.steps; p.steps = pl.map(x => { const o = old.find(z => z.title === x.title); return Object.assign({ id: uid(), done: false, created: new Date().toISOString() }, x, o ? { id: o.id, done: o.done, doneAt: o.doneAt } : {}); }); });
+  S.stepsV = 2;
+}
+autoJalons();
 if (!S.seals) S.seals = [];
 S.projects.forEach(p => { if (!p.seal) p.seal = sealFor(p.name); });
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible sur cet appareil'); } };
@@ -228,6 +240,15 @@ function schedulePoint() {
 /* ---------- logique ---------- */
 const active = () => S.projects.filter(p => p.status === 'actif');
 const nextStep = p => p.steps.find(s => !s.done);
+const nextAction = p => p.steps.find(s => !s.done && (!s.kind || s.kind === 'action'));
+function jalonCount(st) { let n = 0; for (let i = 0; i < st.window; i++) { if ((S.checks[key(addD(new Date(), -i))] || {})[st.habit]) n++; } return n; }
+function stepProgress(st) { if (st.kind === 'jalon') return [Math.min(jalonCount(st), st.need), st.need]; if (st.kind === 'compteur') return [Math.min(st.count || 0, st.target), st.target]; return null; }
+function autoJalons() { // valide seuls les jalons atteints ; renvoie ceux qui viennent de l'être
+  const got = [];
+  S.projects.forEach(p => p.steps.forEach(st => { if (st.kind === 'jalon' && !st.done && jalonCount(st) >= st.need) { st.done = true; st.doneAt = new Date().toISOString(); got.push(st); const id = 'j:' + st.id; if (!S.seals.some(z => z.id === id)) S.seals.push({ id, name: st.title, glyph: String(st.need), at: st.doneAt }); } }));
+  return got;
+}
+const kindLbl = st => st.kind === 'jalon' ? `${stepProgress(st)[0]}/${st.need} sur ${st.window} jours · se valide seul` : st.kind === 'compteur' ? `${stepProgress(st)[0]}/${st.target}` : '';
 const age = x => Date.now() - new Date(x.touched || x.created).getTime();
 function staleItems() {
   const out = [];
@@ -306,11 +327,11 @@ function vToday() {
   const due = S.tasks.filter(x => !x.done && x.due && x.due <= t).sort((a, b) => (a.due + (a.remindAt || '')).localeCompare(b.due + (b.remindAt || '')));
   const loose = S.tasks.filter(x => !x.done && !x.due).slice(0, 3);
   const doneToday = S.tasks.filter(x => x.done && (x.doneAt || '').slice(0, 10) === t);
-  const steps = active().map(p => [p, nextStep(p)]).filter(([, s]) => s);
+  const steps = active().map(p => [p, nextAction(p)]).filter(([, s]) => s);
   return `
   <div class="muse">${od.w && od.w.image ? `<img class="muse-hero" src="${esc(od.w.image)}" alt="${esc(od.w.titre)}" data-zoom="today" onerror="this.remove()">` : ''}<div>${od.w ? `<span class="wt">${esc(od.w.titre)} · ${esc(od.w.auteur.split(',')[0])}</span>` : ''}<div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span><a class="sub" href="#biblio" style="display:inline-block;margin-top:8px;color:var(--gold)">Bibliothèque du mois →</a></div></div>
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
-    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div></section>
+    <div class="grid2">${S.habits.map(h => `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div><button class="linkish" data-yesterday>Oubli d’hier ?</button></section>
   <section class="sec"><div class="sec-h">À faire</div>
     ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
@@ -365,7 +386,7 @@ function capBanner() {
 }
 function vBord() {
   const g = grade(), c = chain(), m = miles(), p = port(m), cnt = counters(), pr = promises(), r7 = regularity(7);
-  const hab = S.habits.map(h => { let k7 = 0; for (let i = 0; i < 7; i++) { if ((S.checks[key(addD(new Date(), -i))] || {})[h.id]) k7++; } const nx = MARKS.find(x => x > cnt[h.id]); return `<div class="card"><div class="row"><div class="grow"><span class="t">${esc(h.label)}</span><span class="sub">${cnt[h.id]} ${esc(word(h))} · ${k7}/7 cette semaine${nx ? ' · prochain sceau à ' + nx : ''}</span></div></div><div class="bar"><i style="width:${Math.round(k7 / 7 * 100)}%"></i></div></div>`; }).join('');
+  const hab = S.habits.map(h => { let k7 = 0; for (let i = 0; i < 7; i++) { if ((S.checks[key(addD(new Date(), -i))] || {})[h.id]) k7++; } const nx = MARKS.find(x => x > cnt[h.id]); return `<div class="card"><div class="row"><div class="grow"><span class="t">${esc(h.label)}</span><span class="sub">${cnt[h.id]} ${esc(word(h))} · ${k7}/7 cette semaine</span></div></div><div class="bar"><i style="width:${Math.round(k7 / 7 * 100)}%"></i></div></div>`; }).join('');
   const projs = S.projects.filter(x => x.status !== 'archive' || x.sealed);
   return `<section class="sec"><div class="sec-h">Grade<small>régularité sur 28 jours</small></div>
   <div class="card"><span class="t" style="font-family:Cinzel,serif;font-size:22px">${esc(g.name)}</span><span class="sub">${g.r.kept} jour${g.r.kept > 1 ? 's' : ''} tenu${g.r.kept > 1 ? 's' : ''} sur ${Math.max(g.r.tot, 7)} comptés (${Math.round(g.r.rate * 100)} %)${g.next ? ' · ' + esc(g.next) + ' à ' + g.need + ' %' : ''}</span>
@@ -381,7 +402,7 @@ function vBord() {
   <section class="sec"><div class="sec-h">Sceaux<small>${S.seals.length} gagné${S.seals.length > 1 ? 's' : ''}</small></div>
   <div class="seals">${projs.map(x => `<div class="seal">${wax(x.seal[1], x.sealed, true)}<span>${esc(x.seal[0])}</span><small>${x.sealed ? 'Scellé le ' + esc(frDay(x.sealed.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })) : esc(x.name)}</small></div>`).join('')}
   ${S.seals.map(z => `<div class="seal">${wax(z.glyph, true, true)}<span>${esc(z.name)}</span><small>${esc(frDay(z.at.slice(0, 10), { day: 'numeric', month: 'short' }))}</small></div>`).join('')}</div>
-  <span class="sub">Chaque objectif a son sceau, gagné quand tu le déclares accompli. Les paliers des fondations (10, 25, 50, 100…) en donnent d’autres.</span></section>`;
+  <span class="sub">Chaque objectif a son sceau, gagné quand tu le déclares accompli. Chaque jalon atteint dans un projet en donne un autre.</span></section>`;
 }
 function vBiblio() {
   const lib = monthLib(), od = ofDay(), works = lib.filter(x => x.type === 'oeuvre'), qs = lib.filter(x => x.type === 'citation');
@@ -423,13 +444,20 @@ function vProjets() {
   return Object.keys(groups).map(g => `<section class="sec"><div class="sec-h">${esc(g)}</div>${groups[g].map(projCard).join('')}</section>`).join('')
     + `<button class="btn soft" data-newproj>Nouveau projet</button>`;
 }
+function stepRow(p, s) {
+  if (s.kind === 'jalon' || s.kind === 'compteur') {
+    const [a, b] = stepProgress(s);
+    return `<div class="row"><span class="kind">${s.kind === 'jalon' ? '◷' : '#'}</span><div class="grow"><span class="t">${esc(s.title)}</span><span class="sub">${esc(kindLbl(s))}</span><div class="bar"><i style="width:${Math.round(a / b * 100)}%"></i></div></div>${s.kind === 'compteur' ? `<button class="btn small" data-plus="${p.id}|${s.id}">+1</button>` : ''}</div>`;
+  }
+  return `<div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span></div></div>`;
+}
 function projCard(p) {
-  const s = nextStep(p), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
+  const s = nextAction(p), tracked = p.steps.filter(x => !x.done && x.kind && x.kind !== 'action'), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
   return `<div class="proj" id="p-${p.id}"><div class="row">${wax(p.seal[1], false)}<div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="sub">sert : ${esc(p.sert)}</span></div><span class="sub">${done}/${p.steps.length}</span></div>
   <div class="bar"><i style="width:${p.steps.length ? Math.round(done / p.steps.length * 100) : 0}%"></i></div>
-  ${s ? `<div class="next"><span class="lbl">Prochaine étape</span><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow"><span class="t">${esc(s.title)}</span></div></div></div>` : '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>'}
+  ${s ? `<div class="next"><span class="lbl">Prochaine action</span>${stepRow(p, s)}</div>` : ''}${tracked.length ? `<div class="next"><span class="lbl">En cours</span>${tracked.map(x => stepRow(p, x)).join('')}</div>` : ''}${!s && !tracked.length ? '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>' : ''}
   <button class="btn small" data-open="${p.id}">${open ? 'Replier' : 'Voir l’arborescence'}</button>
-  ${open ? `<div class="tree">${p.steps.map(x => `<div class="row${x.done ? ' done' : ''}"><button class="chk" data-step="${p.id}|${x.id}" aria-label="Basculer"><span class="box${x.done ? ' on' : ''}"></span></button><span class="t" style="font-weight:400;font-size:15px">${esc(x.title)}</span><button class="chip" data-delstep="${p.id}|${x.id}" aria-label="Supprimer l’étape">×</button></div>`).join('')}</div>
+  ${open ? `<div class="tree">${p.steps.map(x => `<div class="row${x.done ? ' done' : ''}">${!x.kind || x.kind === 'action' ? `<button class="chk" data-step="${p.id}|${x.id}" aria-label="Basculer"><span class="box${x.done ? ' on' : ''}"></span></button>` : `<span class="kind">${x.kind === 'jalon' ? '◷' : '#'}</span>`}<span class="t" style="font-weight:400;font-size:15px">${esc(x.title)}${x.kind && !x.done ? ` <small class="sub">· ${esc(kindLbl(x))}</small>` : ''}</span><button class="chip" data-delstep="${p.id}|${x.id}" aria-label="Supprimer l’étape">×</button></div>`).join('')}</div>
   <form class="btns" data-addstep="${p.id}"><input name="s" placeholder="Ajouter une étape" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
   <div class="btns"><button class="btn small" data-sleep="${p.id}">Mettre en sommeil</button><button class="btn small" data-accompli="${p.id}">Accompli : apposer le sceau</button><button class="btn small" data-archive="${p.id}">Archiver</button></div>` : ''}</div>`;
 }
@@ -550,7 +578,7 @@ function prayerSheet(memo) {
   <div class="${memo ? 'memo' : ''}" style="display:flex;flex-direction:column;gap:14px">${S.prayer.map(([h, x]) => `<div><div class="dayh">${esc(h)}</div><p class="pt" style="margin:4px 0 0;font-family:Cormorant,serif;font-size:20px;line-height:1.35;white-space:pre-wrap">${esc(x)}</p></div>`).join('')}</div>
   <div class="btns"><button class="btn gold" data-do="prayed">${ck.priere ? 'Faite ✓ (annuler)' : 'Prière faite'}</button><button class="btn" data-do="close">Fermer</button></div>`, a => {
     if (a === 'memo') return prayerSheet(!memo);
-    if (a === 'prayed') { const c = S.checks[t] = S.checks[t] || {}; c.priere = !c.priere; awardSeals(); save(); closeSheet(); render(); if (c.priere) toast('Bonne journée'); return; }
+    if (a === 'prayed') { const c = S.checks[t] = S.checks[t] || {}; c.priere = !c.priere; awardSeals(); autoJalons(); save(); closeSheet(); render(); if (c.priere) toast('Bonne journée'); return; }
     if (a === 'editp') return openSheet(`<h2>Textes de la prière</h2><p class="sub">Un bloc par partie : une ligne « ## Titre », puis le texte.</p><textarea id="pr" style="min-height:50vh">${esc(S.prayer.map(([h, x]) => '## ' + h + '\n' + x).join('\n\n'))}</textarea><div class="btns"><button class="btn gold" data-do="savep">Enregistrer</button><button class="btn" data-do="close">Annuler</button></div>`, () => {
       const blocks = $('#pr').value.split(/^## /m).map(b => b.trim()).filter(Boolean).map(b => { const i = b.indexOf('\n'); return i < 0 ? [b, ''] : [b.slice(0, i).trim(), b.slice(i + 1).trim()]; });
       if (blocks.length) { S.prayer = blocks; save(); } prayerSheet();
@@ -637,10 +665,10 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday]');
   if (!el) return;
   const ds = el.dataset, t = today();
-  if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(); save(); render(); if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
+  if (ds.habit) { const c = S.checks[t] = S.checks[t] || {}; const was = held(t); c[ds.habit] = !c[ds.habit]; const got = awardSeals(), jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (got.length) toast('Sceau gagné : ' + got[0].name); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
   if (ds.task) { const x = findTask(ds.task); x.done = !x.done; x.doneAt = x.done ? new Date().toISOString() : null; touch(x); scheduleTask(x); save(); render(); return; }
   if (ds.step) { const [pid, sid] = ds.step.split('|'), p = findProj(pid), s = p.steps.find(z => z.id === sid); s.done = !s.done; s.doneAt = s.done ? new Date().toISOString() : null; const nx = nextStep(p); if (nx) touch(nx); save(); render(); if (s.done) toast(nx ? 'Suivante : ' + nx.title : 'Projet sans étape restante'); return; }
   if (ds.edit) return taskSheet(findTask(ds.edit));
@@ -650,6 +678,13 @@ document.addEventListener('click', async e => {
   if ('newproj' in ds) return projectSheet(null);
   if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
   if ('recipe' in ds) return recipeSheet(+ds.recipe);
+  if (ds.plus) { const [pid, sid] = ds.plus.split('|'), p = findProj(pid), st = p.steps.find(z => z.id === sid); st.count = (st.count || 0) + 1; let msg = st.title + ' : ' + st.count + '/' + st.target; if (st.count >= st.target) { st.done = true; st.doneAt = new Date().toISOString(); const id = 'j:' + st.id; if (!S.seals.some(z => z.id === id)) S.seals.push({ id, name: st.target + ' ' + st.title.toLowerCase(), glyph: String(st.target), at: st.doneAt }); msg = 'Atteint : ' + st.title + ' (sceau gagné)'; } save(); render(); toast(msg); return; }
+  if ('yesterday' in ds) {
+    const y = key(addD(new Date(), -1)), c = S.checks[y] = S.checks[y] || {};
+    openSheet(`<h2>Oubli d’hier</h2><p class="sub">Coche seulement ce que tu as vraiment fait hier. Au-delà d’hier, on ne rattrape pas.</p><div class="grid2">${S.habits.map(h => `<button class="habit${c[h.id] ? ' on' : ''}" data-yh="${esc(h.id)}"><span class="box"></span><span>${esc(h.label)}</span></button>`).join('')}</div><div class="btns"><button class="btn gold" data-do="close">Fermer</button></div>`);
+    document.querySelectorAll('#sheet [data-yh]').forEach(bt => bt.addEventListener('click', ev => { ev.stopPropagation(); c[bt.dataset.yh] = !c[bt.dataset.yh]; bt.classList.toggle('on', !!c[bt.dataset.yh]); const g = autoJalons(); save(); if (g.length) toast('Jalon atteint : ' + g[0].title); }));
+    return;
+  }
   if (ds.accompli) { const p = findProj(ds.accompli); return openSheet(`<h2>${esc(p.name)} accompli ?</h2><div style="display:flex;gap:14px;align-items:center">${wax(p.seal[1], true, true)}<div><b>Sceau : ${esc(p.seal[0])}</b><p class="sub">Appose-le seulement si l’engagement est vraiment tenu.</p></div></div><label class="f">Nom du sceau<input id="sn" value="${esc(p.seal[0])}"></label><div class="btns"><button class="btn gold" data-do="seal">Apposer le sceau</button><button class="btn" data-do="close">Pas encore</button></div>`, () => { p.seal = [val('sn') || p.seal[0], p.seal[1]]; p.sealed = new Date().toISOString(); p.status = 'archive'; openProj = null; save(); closeSheet(); location.hash = '#bord'; toast('Sceau apposé : ' + p.seal[0]); }); }
   if (ds.archive) { findProj(ds.archive).status = 'archive'; openProj = null; save(); render(); toast('Archivé'); return; }
   if (ds.delstep) { const [pid, sid] = ds.delstep.split('|'), p = findProj(pid); p.steps = p.steps.filter(z => z.id !== sid); save(); render(); return; }

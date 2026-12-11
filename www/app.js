@@ -161,6 +161,8 @@ if (!S.news) S.news = [];
 S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
 if (!S.lib) S.lib = [];
 if (!S.recipes) S.recipes = [];
+// Une recette déjà reçue pour aujourd'hui ou plus tard n'est jamais perdue si le tableur ne l'a plus.
+function mergeRecipes(old, fresh) { const t = today(), have = new Set(fresh.map(r => r.jour)); return (old || []).filter(r => r.jour >= t && !have.has(r.jour)).concat(fresh).sort((a, b) => (a.jour + a.repas).localeCompare(b.jour + b.repas)); }
 if ((S.stepsV || 1) < 2) {
   const A = t => ({ title: t }), J = (t, habit, need, window) => ({ title: t, kind: 'jalon', habit, need, window }), C = (t, target) => ({ title: t, kind: 'compteur', target, count: 0 });
   const PLAN = {
@@ -317,7 +319,7 @@ async function sync(manual) {
     const rowsB = await fetchTab(id, 'Bibliotheque').catch(() => []);
     if (rowsB.length) S.lib = rowsB.filter(r => r.mois && r.type).map(r => ({ mois: r.mois, type: r.type, titre: r.titre || '', auteur: r.auteur || '', texte: r.texte || '', image: r.image || '' }));
     const rowsR = await fetchTab(id, 'Recettes').catch(() => []);
-    if (rowsR.length) S.recipes = rowsR.filter(r => r.jour && (r.lien || r.etapes)).map(r => ({ jour: r.jour, repas: r.repas || '', titre: r.titre || '', lien: r.lien || '', note: r.note || '', duree: r.duree || '', ingredients: r.ingredients || '', etapes: r.etapes || '', reussi: r.reussi || '', piege: r.piege || '', conserver: r.conserver || '', anecdote: r.anecdote || '' }));
+    if (rowsR.length) S.recipes = mergeRecipes(S.recipes, rowsR.filter(r => r.jour && (r.lien || r.etapes)).map(r => ({ jour: r.jour, repas: r.repas || '', titre: r.titre || '', lien: r.lien || '', note: r.note || '', duree: r.duree || '', ingredients: r.ingredients || '', etapes: r.etapes || '', reussi: r.reussi || '', piege: r.piege || '', conserver: r.conserver || '', anecdote: r.anecdote || '' })));
     S.lastSync = new Date().toISOString();
     if (added) { S.unseen = (S.unseen || 0) + added; if (manual) toast(added + ' ajout' + (added > 1 ? 's' : '') + ' de Claude'); }
     else if (manual) toast('À jour');

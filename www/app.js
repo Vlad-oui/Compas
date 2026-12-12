@@ -482,9 +482,11 @@ function vSommeil() {
 function vCourses() {
   const t = today(), g = {};
   S.shop.forEach(x => { if (x.done && x.day && x.day < t) return; const k = !x.day ? 'zz' : x.day < t ? '00' : x.day; (g[k] = g[k] || []).push(x); });
-  const name = k => k === 'zz' ? 'Sans date' : k === '00' ? 'Restés d’avant' : k === t ? 'Aujourd’hui' : frDay(k);
+  const name = k => k === 'zz' ? 'Sans date' : k === '00' ? 'Restés d’avant' : k === t ? 'Aujourd’hui' : k === sun ? 'Pour demain dimanche, à acheter aujourd’hui' : frDay(k);
   const ord = (a, b) => (AISLE[(a.aisle || '').toLowerCase()] || 9) - (AISLE[(b.aisle || '').toLowerCase()] || 9) || a.name.localeCompare(b.name);
-  const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz'), later = keys.filter(k => !now.includes(k));
+  // Le samedi, les courses du dimanche se font aussi : les magasins sont fermés le dimanche.
+  const sun = parse(t).getDay() === 6 ? key(addD(parse(t), 1)) : null;
+  const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz' || k === sun), later = keys.filter(k => !now.includes(k));
   const block = k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`;
   return `${cuisineCard()}<div class="sec-h" style="margin-top:22px">Courses</div>${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
   ${later.length ? `<details class="sec"><summary class="btn small" style="list-style:none;display:inline-flex;align-items:center">Les jours suivants (${later.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0)} articles)</summary>${later.map(block).join('')}</details>` : ''}

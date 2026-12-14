@@ -481,8 +481,9 @@ function vSommeil() {
 }
 function vCourses() {
   const t = today(), g = {};
-  S.shop.forEach(x => { if (x.done && x.day && x.day < t) return; const k = !x.day ? 'zz' : x.day < t ? '00' : x.day; (g[k] = g[k] || []).push(x); });
-  const name = k => k === 'zz' ? 'Sans date' : k === '00' ? 'Restés d’avant' : k === t ? 'Aujourd’hui' : k === sun ? 'Pour demain dimanche, à acheter aujourd’hui' : frDay(k);
+  // Un article d'un jour passé disparaît, pris ou non : le menu a changé de jour.
+  S.shop.forEach(x => { if (x.day && x.day < t) return; const k = !x.day ? 'zz' : x.day; (g[k] = g[k] || []).push(x); });
+  const name = k => k === 'zz' ? 'Sans date' : k === t ? 'Aujourd’hui' : k === sun ? 'Pour demain dimanche, à acheter aujourd’hui' : frDay(k);
   const ord = (a, b) => (AISLE[(a.aisle || '').toLowerCase()] || 9) - (AISLE[(b.aisle || '').toLowerCase()] || 9) || a.name.localeCompare(b.name);
   // Le samedi, les courses du dimanche se font aussi : les magasins sont fermés le dimanche.
   const sun = parse(t).getDay() === 6 ? key(addD(parse(t), 1)) : null;

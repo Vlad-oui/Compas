@@ -40,6 +40,8 @@ function doPost(e) {
       for (let i = 1; i < v.length; i++) if ((d.ids || []).indexOf(v[i][0]) >= 0) sh.getRange(i + 1, 4).setValue('appliquée');
       return out_({ ok: true });
     }
+    if (d.type === 'journal') return out_(journal_(d.entries || []));
+    if (!d.synthese) return out_({ ok: false, error: 'type' });
     put_(ss, 'Synthese', d.synthese);
     put_(ss, 'Jours', d.jours);
     put_(ss, 'Projets', d.projets);
@@ -62,5 +64,24 @@ function doGet(e) {
   }
   const sh = ss.getSheetByName('Brut');
   const raw = sh ? sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues().map(r => r[0]).join('') : '';
-  return out_({ ok: true, etat: raw ? JSON.parse(raw) : null, version: 2 });
+  return out_({ ok: true, etat: raw ? JSON.parse(raw) : null, version: 3 });
+}
+
+// Journal de cuisine : écrit dans « Suivi des recettes » › Journal.
+// Si une ligne a la même date et le même repas (ex. « Samedi midi »), on la complète ; sinon on ajoute une ligne.
+const JOURNAL_ID = '1CL88ZT-p2YzpRmSjXDcrXb7VfPtONS-b0tIRuLbvoG0';
+function journal_(entries) {
+  const sh = SpreadsheetApp.openById(JOURNAL_ID).getSheetByName('Journal');
+  const tz = Session.getScriptTimeZone(), v = sh.getDataRange().getValues();
+  const day = x => x instanceof Date ? Utilities.formatDate(x, tz, 'yyyy-MM-dd') : String(x).trim();
+  let n = 0;
+  entries.forEach(e => {
+    const fb = [e.temps === '' || e.temps == null ? '' : Number(e.temps), Number(e.reussite) || '', e.refaire || '', e.notes || ''];
+    let row = -1;
+    for (let i = 1; i < v.length; i++) if (day(v[i][0]) === e.date && String(v[i][4]).toLowerCase() === String(e.repas).toLowerCase()) { row = i + 1; break; }
+    if (row > 0) { sh.getRange(row, 7, 1, 4).setValues([fb]); if (!v[row - 1][3]) sh.getRange(row, 4).setValue(e.recette || ''); }
+    else { sh.appendRow(["'" + e.date, '', '', e.recette || '', e.repas || ''].concat(['']).concat(fb)); v.push([e.date, '', '', e.recette, e.repas]); }
+    n++;
+  });
+  return { ok: true, written: n };
 }

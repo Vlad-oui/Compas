@@ -356,6 +356,42 @@ function cuisineCard() {
   }).join('')}</div></section>`;
 }
 const lines = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+// Journal de cuisine : le retour se donne dans la fiche, le relais l'écrit dans « Suivi des recettes » › Journal.
+const fbKey = x => x.jour + '|' + x.repas;
+function fbRepas(x) { const d = frDay(x.jour, { weekday: 'long' }); return d.charAt(0).toUpperCase() + d.slice(1) + ' ' + (x.repas || '').toLowerCase(); }
+function fbBlock(x) {
+  const f = ((S.journal = S.journal || {})[fbKey(x)]) || {}, stars = [1, 2, 3, 4, 5].map(n => `<button class="fbstar${(f.reussite || 0) >= n ? ' on' : ''}" data-fbr="${n}" aria-label="${n} sur 5">${n}</button>`).join('');
+  const st = f.sentAt ? `Envoyé au Journal le ${esc(new Date(f.sentAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : f.reussite ? 'En attente d’envoi (réseau)' : 'Après le repas : 20 secondes.';
+  return `<div class="dayh">Ton retour pour le Journal</div><div class="fb">
+  <div class="fbrow"><span>Réussite</span><div class="fbstars">${stars}</div></div>
+  <div class="fbrow"><span>Temps réel</span><input id="fbt" type="number" inputmode="numeric" min="0" max="300" placeholder="min" value="${f.temps || ''}"><span class="sub">min</span></div>
+  <div class="fbrow"><span>À refaire ?</span><div class="fbyn"><button class="chip${f.refaire === 'Oui' ? ' on' : ''}" data-fby="Oui">Oui</button><button class="chip${f.refaire === 'Non' ? ' on' : ''}" data-fby="Non">Non</button></div></div>
+  <textarea id="fbn" rows="2" placeholder="Ce qui a coincé, ce que tu changerais">${esc(f.notes || '')}</textarea>
+  <div class="btns"><button class="btn small gold" data-fbsend>Envoyer au Journal</button><span class="sub" id="fbs">${st}</span></div></div>`;
+}
+function bindFb(sh, x) {
+  const k = fbKey(x), f = (S.journal[k] = S.journal[k] || { date: x.jour, repas: fbRepas(x), recette: x.titre });
+  sh.querySelectorAll('[data-fbr]').forEach(b => b.addEventListener('click', () => { f.reussite = +b.dataset.fbr; sh.querySelectorAll('[data-fbr]').forEach(z => z.classList.toggle('on', +z.dataset.fbr <= f.reussite)); save(); }));
+  sh.querySelectorAll('[data-fby]').forEach(b => b.addEventListener('click', () => { f.refaire = b.dataset.fby; sh.querySelectorAll('[data-fby]').forEach(z => z.classList.toggle('on', z === b)); save(); }));
+  const t = sh.querySelector('#fbt'), n = sh.querySelector('#fbn');
+  t.addEventListener('change', () => { f.temps = t.value ? +t.value : ''; save(); }); n.addEventListener('change', () => { f.notes = n.value.trim(); save(); });
+  sh.querySelector('[data-fbsend]').addEventListener('click', async () => {
+    f.temps = t.value ? +t.value : ''; f.notes = n.value.trim();
+    if (!f.reussite) return toast('Donne une note de réussite, de 1 à 5');
+    f.sentAt = null; f.pending = true; save(); const ok = await sendJournal(true); const el = sh.querySelector('#fbs'); if (el) el.textContent = ok ? 'Envoyé au Journal' : 'En attente d’envoi (réseau)';
+  });
+}
+async function sendJournal(manual) {
+  const u = S.settings.relayUrl, tk = S.settings.relayToken, list = Object.values(S.journal || {}).filter(f => f.pending);
+  if (!list.length) return true; if (!u || !tk) { if (manual) toast('Relais non configuré (Réglages)'); return false; }
+  try {
+    if (!(S.relayV >= 3)) { const g = await fetch(u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tk)).then(r => r.json()).catch(() => ({})); S.relayV = +g.version || 0; save(); if (S.relayV < 3) { if (manual) toast('Relais à mettre à jour (version 3) : retour gardé en attente'); return false; } }
+    const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tk, type: 'journal', entries: list.map(f => ({ date: f.date, repas: f.repas, recette: f.recette, temps: f.temps, reussite: f.reussite, refaire: f.refaire || '', notes: f.notes || '' })) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) { if (manual) toast(j.error === 'version' ? 'Relais à mettre à jour' : 'Refusé par le relais'); return false; }
+    const now = new Date().toISOString(); list.forEach(f => { f.pending = false; f.sentAt = now; }); save(); if (manual) toast('Noté dans le Journal'); return true;
+  } catch (e) { if (manual) toast('Pas de réseau : envoi au prochain passage'); return false; }
+}
 function recipeSheet(i) {
   const x = S.recipes[i]; if (!x) return;
   const k = 'r:' + x.jour + ':' + x.repas, st = (S.rdone = S.rdone || {})[k] = (S.rdone || {})[k] || {};
@@ -370,8 +406,9 @@ function recipeSheet(i) {
   ${ing ? `<div class="dayh">Sortir et peser</div><div class="rings">${ing}</div>` : ''}
   <div class="dayh">Étapes</div><div class="rsteps">${steps}</div>
   ${x.reussi ? `<div class="rbox ok"><b>C’est réussi si</b> ${esc(x.reussi)}</div>` : ''}${x.piege ? `<div class="rbox ko"><b>Piège</b> ${esc(x.piege)}</div>` : ''}${x.conserver ? `<div class="rbox"><b>À garder</b> ${esc(x.conserver)}</div>` : ''}
+  ${fbBlock(x)}
   <div class="btns"><button class="btn gold" data-do="close">Fermer</button>${x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Diapositive</a>` : ''}</div></div>`);
-  const sh = $('#sheet');
+  const sh = $('#sheet'); bindFb(sh, x);
   sh.querySelectorAll('[data-rstep]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-timer]')) return; const j = el.dataset.rstep; st['s' + j] = !st['s' + j]; el.classList.toggle('done', st['s' + j]); save(); }));
   sh.querySelectorAll('[data-ring]').forEach(el => el.addEventListener('change', () => { st['i' + el.dataset.ring] = el.checked; save(); }));
   const tick = () => sh.querySelectorAll('[data-timer]').forEach(el => {
@@ -983,8 +1020,8 @@ render();
 initNotif();
 S.tasks.forEach(t => { if (t.remindAt && !t.done) scheduleTask(t); });
 S.projects.forEach(scheduleWake);
-sync(false); setTimeout(() => { pullCmds(); pushRelay(false); }, 4000);
+sync(false); setTimeout(() => { pullCmds(); pushRelay(false); sendJournal(false); }, 4000);
 addEventListener('online', () => sync(false));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); pullCmds(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeDue(); render(); sync(false); pullCmds(); sendJournal(false); } });
 if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

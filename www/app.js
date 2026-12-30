@@ -187,7 +187,7 @@ function openSheet(html, onSubmit) {
   $('#sheet').innerHTML = html; $('#overlay').hidden = false; sheetSubmit = onSubmit || null;
   const f = $('#sheet').querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
 }
-function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetSubmit = null; }
+function closeSheet() { wakeOff(); $('#overlay').hidden = true; $('#sheet').innerHTML = ''; sheetSubmit = null; }
 $('#overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeSheet(); });
 const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
 const modeOptions = sel => Object.entries(MODES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join('');
@@ -224,10 +224,10 @@ async function notifyAt(id, title, body, at, mode, repeatsDaily) {
   } else if ('Notification' in window && !repeatsDaily) {
     const ms = at.getTime() - Date.now(); if (ms < 0 || ms > 12 * 3600e3) return;
     if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
-    if (Notification.permission === 'granted') setTimeout(() => { try { new Notification(title, { body, icon: 'icon-192.png' }); } catch (e) {} }, ms);
+    if (Notification.permission === 'granted') { (window.__wt = window.__wt || {}); clearTimeout(window.__wt[id]); window.__wt[id] = setTimeout(() => { try { new Notification(title, { body, icon: 'icon-192.png' }); } catch (e) {} }, ms); }
   }
 }
-async function cancelNotif(id) { if (LN) { try { await LN.cancel({ notifications: [{ id }] }); } catch (e) {} } }
+async function cancelNotif(id) { if (window.__wt && window.__wt[id]) { clearTimeout(window.__wt[id]); delete window.__wt[id]; } if (LN) { try { await LN.cancel({ notifications: [{ id }] }); } catch (e) {} } }
 function scheduleTask(t) {
   const id = nid(t.id);
   if (!t.remindAt || t.done) return cancelNotif(id);
@@ -392,38 +392,82 @@ async function sendJournal(manual) {
     const now = new Date().toISOString(); list.forEach(f => { f.pending = false; f.sentAt = now; }); save(); if (manual) toast('Noté dans le Journal'); return true;
   } catch (e) { if (manual) toast('Pas de réseau : envoi au prochain passage'); return false; }
 }
+// ——— Fiche recette : liste ou pas à pas, minuteurs avec pause et prochaine alerte ———
+const qb = s => s.replace(/(?<![#\d\wÀ-ÿ])(?<!étape\s)(\d+(?:[,.]\d+)?(?:\s?(?:kg|g|ml|cl|L|càs|càc|min|°C|cm|mm|h))?|[½¼¾])(?![\wÀ-ÿ])/g, '<b class="q">$1</b>');
+const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function parseDur(d) { const h = /(\d+)\s*h/.exec(d || ''), m = /(\d+)\s*min/.exec(d || ''), m2 = /h\s*(\d+)\s*$/.exec(d || ''); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : m2 ? +m2[1] : 0); }
+function parseSteps(x) {
+  return lines(x.etapes).map(t0 => {
+    const tm = t0.match(/⏱\s*(\d+)\s*min(?:\s*\[([^\]]+)\])?/), min = tm ? +tm[1] : 0;
+    const alerts = tm && tm[2] ? tm[2].split(';').map(a => a.match(/^\s*(\d+)\s*:\s*(.+?)\s*$/)).filter(Boolean).map(a => [+a[1], a[2]]) : [];
+    const t = t0.replace(/\s*\[[^\]]*\]/, '').replace(/\s*⏱\s*\d+\s*min/, ''), m = t.match(/^([^:]{2,40})\s:\s(.*)$/);
+    return { title: m ? m[1] : '', body: m ? m[2] : t, min, alerts };
+  });
+}
+async function wakeOn() { try { if ('wakeLock' in navigator && !window.__wl) { window.__wl = await navigator.wakeLock.request('screen'); window.__wl.addEventListener('release', () => { window.__wl = null; }); } } catch (e) {} }
+function wakeOff() { try { if (window.__wl) window.__wl.release(); } catch (e) {} window.__wl = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.querySelector('#sheet .recipe-full')) wakeOn(); });
+
 function recipeSheet(i) {
   const x = S.recipes[i]; if (!x) return;
   const k = 'r:' + x.jour + ':' + x.repas, st = (S.rdone = S.rdone || {})[k] = (S.rdone || {})[k] || {};
-  const steps = lines(x.etapes).map((t0, j) => {
-    const tm = t0.match(/⏱\s*(\d+)\s*min(?:\s*\[([^\]]+)\])?/), min = tm ? +tm[1] : 0;
-    const alerts = tm && tm[2] ? tm[2].split(';').map(a => a.match(/^\s*(\d+)\s*:\s*(.+?)\s*$/)).filter(Boolean).map(a => [+a[1], a[2]]) : [];
-    const t = t0.replace(/\s*\[[^\]]*\]/, ''), m = t.match(/^([^:]{2,40})\s:\s(.*)$/);
-    return `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + 1}</span><div>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(t)}${alerts.length ? `<ul class="ralerts">${alerts.map(a => `<li>à ${a[0]} min : ${esc(a[1])}</li>`).join('')}</ul>` : ''}${min ? ` <button class="btn small" data-timer="${min}" data-tj="${j}" data-alerts="${esc(JSON.stringify(alerts))}" data-tlabel="${esc((m ? m[1] : x.titre))}">Minuteur ${min} min</button>` : ''}</div></div>`;
-  }).join('');
-  const ing = lines(x.ingredients).map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}> ${esc(t)}</label>`).join('');
+  const P = parseSteps(x), ING = lines(x.ingredients), N = P.length;
+  if (st.cur == null) st.cur = ING.length ? -1 : 0;
+  const tmr = j => { let v = st['t' + j]; if (typeof v === 'number') v = st['t' + j] = { s: v, p: null, d: 0 }; return v || null; };
+  const el = v => (v.p || Date.now()) - v.s - v.d;
+  const base = j => 9000 + j * 20, label = j => P[j].title || x.titre;
+  const sched = j => { const v = tmr(j), e = el(v), p = P[j];
+    if (p.min * 60000 > e) notifyAt(base(j), 'Minuteur : ' + label(j), p.min + ' min écoulées', new Date(Date.now() + p.min * 60000 - e), 'cloche');
+    p.alerts.forEach((a, n) => { if (a[0] * 60000 > e) notifyAt(base(j) + 1 + n, a[1], 'À ' + a[0] + ' min (' + label(j) + ')', new Date(Date.now() + a[0] * 60000 - e), 'cloche'); }); };
+  const unsched = j => { for (let n = 0; n <= P[j].alerts.length; n++) cancelNotif(base(j) + n); };
+  const state = j => { const v = tmr(j); if (!v) return 'idle'; return el(v) >= P[j].min * 60000 ? 'done' : v.p ? 'paused' : 'run'; };
+  const nextAl = j => { const e = el(tmr(j)); const a = P[j].alerts.find(a => a[0] * 60000 > e); return a ? [a[0] * 60000 - e, a[1]] : null; };
+  const timerUI = (j, compact) => { const p = P[j]; if (!p.min) return ''; const s = state(j);
+    if (s === 'idle') return compact ? '' : `<button class="btn small gold" data-tstart="${j}">Lancer le minuteur ${p.min} min</button>`;
+    return `<div class="tmr${compact ? ' compact' : ''} ${s}" data-tj="${j}">${compact ? `<b class="tl">${esc(label(j))}</b>` : ''}<span class="tleft"></span>${s === 'done' ? '' : `<button class="btn small" data-tpause="${j}">${s === 'paused' ? 'Reprendre' : 'Pause'}</button>`}<span class="tnext"></span></div>`; };
+  const alertsUI = j => P[j].alerts.length ? `<ul class="ralerts" data-aj="${j}">${P[j].alerts.map(a => `<li>à ${a[0]} min : ${esc(a[1])}</li>`).join('')}</ul>` : '';
+  const stepHead = j => P[j].title ? `<b>${esc(P[j].title)}</b> ` : '';
+  const ingUI = () => `<div class="rings">${ING.map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}> <span>${qb(esc(t))}</span></label>`).join('')}</div>`;
+  const durMin = parseDur(x.duree);
+  const summary = () => `<div class="rsum"><div class="dchips">${ING.length ? `<button class="dchip${ING.every((_, j) => st['i' + j]) ? ' done' : ''}" data-goto="-1">Peser</button>` : ''}${P.map((p, j) => `<button class="dchip${st['s' + j] ? ' done' : ''}${st.mode === 'cook' && st.cur === j ? ' cur' : ''}" data-goto="${j}">${j + 1}. ${esc(p.title || 'Étape')}${p.min ? ` <span class="tm">⏱ ${p.min}</span>` : ''}</button>`).join('')}</div>${durMin ? `<span class="sub" id="rend"></span>` : ''}</div>`;
+  const listUI = () => `${ING.length ? `<div class="dayh">Sortir et peser</div>${ingUI()}` : ''}<div class="dayh">Étapes</div><div class="rsteps">${P.map((p, j) => `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + 1}</span><div>${stepHead(j)}${qb(esc(p.body))}${alertsUI(j)}${timerUI(j)}</div></div>`).join('')}</div>`;
+  const others = () => P.map((_, j) => j).filter(j => j !== st.cur && ['run', 'paused'].includes(state(j)));
+  const cookUI = () => { const c = st.cur, last = c === N - 1;
+    const strip = others().map(j => timerUI(j, true)).join('');
+    const body = c < 0 ? `<h3>Sortir et peser</h3>${ingUI()}` : `<h3>${esc(P[c].title || 'Étape ' + (c + 1))}</h3><p class="cbody">${qb(esc(P[c].body))}</p>${alertsUI(c)}${timerUI(c)}`;
+    return `<div class="cook">${strip ? `<div class="cstrip">${strip}</div>` : ''}<div class="ctop">${c < 0 ? 'Avant de commencer' : `Étape ${c + 1} sur ${N}`}</div>${body}
+      <div class="cnav"><button class="btn" data-cprev ${c <= (ING.length ? -1 : 0) ? 'disabled' : ''}>← Précédente</button><button class="btn gold" data-cnext>${last ? 'Terminer ✓' : c < 0 ? 'C’est sorti →' : 'Fait, suivante →'}</button></div></div>`; };
+
   openSheet(`<div class="recipe-full"><span class="kicker">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><h2>${esc(x.titre)}</h2>
-  ${ing ? `<div class="dayh">Sortir et peser</div><div class="rings">${ing}</div>` : ''}
-  <div class="dayh">Étapes</div><div class="rsteps">${steps}</div>
+  <div class="rmode"><button class="chip" data-rmode="list">Liste</button><button class="chip" data-rmode="cook">Pas à pas</button></div>
+  <div id="rsumw"></div><div id="rbody"></div>
   ${x.reussi ? `<div class="rbox ok"><b>C’est réussi si</b> ${esc(x.reussi)}</div>` : ''}${x.piege ? `<div class="rbox ko"><b>Piège</b> ${esc(x.piege)}</div>` : ''}${x.conserver ? `<div class="rbox"><b>À garder</b> ${esc(x.conserver)}</div>` : ''}
-  ${fbBlock(x)}
+  <div id="rfb">${fbBlock(x)}</div>
   <div class="btns"><button class="btn gold" data-do="close">Fermer</button>${x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Diapositive</a>` : ''}</div></div>`);
-  const sh = $('#sheet'); bindFb(sh, x);
-  sh.querySelectorAll('[data-rstep]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-timer]')) return; const j = el.dataset.rstep; st['s' + j] = !st['s' + j]; el.classList.toggle('done', st['s' + j]); save(); }));
-  sh.querySelectorAll('[data-ring]').forEach(el => el.addEventListener('change', () => { st['i' + el.dataset.ring] = el.checked; save(); }));
-  const tick = () => sh.querySelectorAll('[data-timer]').forEach(el => {
-    const t0 = st['t' + el.dataset.tj]; if (!t0) return; const n = +el.dataset.timer, left = Math.round((t0 + n * 60000 - Date.now()) / 1000);
-    el.disabled = true; el.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} restantes` : 'Terminé';
-    const al = JSON.parse(el.dataset.alerts || '[]'), lis = el.parentNode.querySelectorAll('.ralerts li'); al.forEach((a, k) => lis[k] && lis[k].classList.toggle('past', Date.now() >= t0 + a[0] * 60000));
+  const sh = $('#sheet'); bindFb(sh, x); wakeOn();
+  const paint = () => { sh.querySelector('#rsumw').innerHTML = summary(); sh.querySelector('#rbody').innerHTML = st.mode === 'cook' ? cookUI() : listUI(); sh.querySelectorAll('[data-rmode]').forEach(b => b.classList.toggle('on', b.dataset.rmode === (st.mode || 'list'))); tick(); };
+  const finish = () => { if (!P.every((_, j) => st['s' + j])) return; const f = sh.querySelector('#rfb'); if (f) { f.classList.add('pulse'); setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); } toast('Recette terminée : note ton retour pour le Journal'); };
+  function tick() {
+    const re = sh.querySelector('#rend'); if (re) { const left = durMin; re.textContent = P.some((_, j) => tmr(j)) ? '' : `Si tu commences maintenant : fin vers ${new Date(Date.now() + left * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}`; }
+    sh.querySelectorAll('.tmr[data-tj]').forEach(b => { const j = +b.dataset.tj, v = tmr(j); if (!v) return; const e = el(v), s = state(j);
+      if (s === 'done' && !b.classList.contains('done')) return paint();
+      b.querySelector('.tleft').textContent = s === 'done' ? 'Terminé' : mmss(P[j].min * 60000 - e) + (s === 'paused' ? ' · en pause' : '');
+      const na = s === 'done' ? null : nextAl(j); b.querySelector('.tnext').textContent = na ? `Dans ${mmss(na[0])} : ${na[1]}` : ''; });
+    sh.querySelectorAll('.ralerts[data-aj]').forEach(u => { const j = +u.dataset.aj, v = tmr(j); if (!v) return; const e = el(v); u.querySelectorAll('li').forEach((li, n) => li.classList.toggle('past', e >= P[j].alerts[n][0] * 60000)); });
+  }
+  sh.addEventListener('change', e => { const r = e.target.closest('[data-ring]'); if (r) { st['i' + r.dataset.ring] = r.checked; save(); sh.querySelector('#rsumw').innerHTML = summary(); } });
+  sh.addEventListener('click', e => {
+    const t = e.target.closest('[data-tstart],[data-tpause],[data-rmode],[data-goto],[data-cprev],[data-cnext],[data-rstep]'); if (!t || !sh.contains(t)) return;
+    const d = t.dataset;
+    if (d.tstart != null) { e.stopPropagation(); const j = +d.tstart; st['t' + j] = { s: Date.now(), p: null, d: 0 }; save(); sched(j); return paint(); }
+    if (d.tpause != null) { e.stopPropagation(); const j = +d.tpause, v = tmr(j); if (v.p) { v.d += Date.now() - v.p; v.p = null; sched(j); } else { v.p = Date.now(); unsched(j); } save(); return paint(); }
+    if (d.rmode) { st.mode = d.rmode; save(); return paint(); }
+    if (d.goto != null) { st.mode = 'cook'; st.cur = +d.goto; save(); return paint(); }
+    if ('cprev' in d) { st.cur = Math.max(ING.length ? -1 : 0, st.cur - 1); save(); return paint(); }
+    if ('cnext' in d) { if (st.cur >= 0) st['s' + st.cur] = true; if (st.cur < N - 1) st.cur++; save(); paint(); sh.scrollTop = 0; if (st.cur === N - 1 && st['s' + st.cur]) finish(); return; }
+    if (d.rstep != null) { if (e.target.closest('.tmr,button')) return; const j = d.rstep; st['s' + j] = !st['s' + j]; save(); paint(); if (st['s' + j]) finish(); }
   });
-  sh.querySelectorAll('[data-timer]').forEach(el => el.addEventListener('click', e => {
-    e.stopPropagation(); const n = +el.dataset.timer, t0 = Date.now(), base = 9000 + (+el.dataset.tj) * 20;
-    st['t' + el.dataset.tj] = t0; save();
-    notifyAt(base, 'Minuteur : ' + el.dataset.tlabel, n + ' min écoulées', new Date(t0 + n * 60000), 'cloche');
-    JSON.parse(el.dataset.alerts || '[]').forEach((a, k) => notifyAt(base + 1 + k, a[1], 'À ' + a[0] + ' min (' + el.dataset.tlabel + ')', new Date(t0 + a[0] * 60000), 'cloche'));
-    tick();
-  }));
-  tick(); clearInterval(window.__rt); window.__rt = setInterval(() => { if (!document.body.contains(sh) || !sh.querySelector('[data-timer]')) return clearInterval(window.__rt); tick(); }, 1000);
+  paint(); clearInterval(window.__rt); window.__rt = setInterval(() => { if (!document.body.contains(sh) || !sh.querySelector('.recipe-full')) { clearInterval(window.__rt); return; } tick(); }, 1000);
 }
 function capBanner() {
   const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();

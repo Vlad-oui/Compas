@@ -48,6 +48,10 @@ const nChecks = k => Object.values(S.checks[k] || {}).filter(Boolean).length;
 const MEAL = { c: 'cuisiné', d: 'dehors' };
 function meals(k) { S.meals = S.meals || {}; if (!S.meals[k]) { const on = (S.checks[k] || {}).cuisine; S.meals[k] = on ? { m: 'c', s: 'c' } : { m: '', s: '' }; } return S.meals[k]; }
 function outings(k) { let n = 0; for (let i = 0; i < 7; i++) { const d = (S.meals || {})[key(addD(parse(k), -i))]; if (d) n += (d.m === 'd') + (d.s === 'd'); } return n; }
+function setMeal(k, w, v) { const m = meals(k), c = S.checks[k] = S.checks[k] || {}; m[w] = v; c.cuisine = !!(m.m && m.s && (m.m === 'c' || m.s === 'c')); }
+const mealW = x => /soir/i.test(x.repas) ? 's' : 'm';
+function mealTileRO(t, ck) { const m = meals(t), l = v => v === 'c' ? 'cuisiné' : v === 'd' ? 'dehors' : 'à faire';
+  return `<a class="habit${ck.cuisine ? ' on' : ''}" href="#courses" data-goj><span class="box"></span><span>Cuisine midi et soir<small class="sub" style="display:block">Midi ${l(m.m)} · soir ${l(m.s)}</small></span></a>`; }
 function mealTile(t, ck) {
   const m = meals(t), chip = (w, l) => `<button class="mchip${m[w] ? ' ' + m[w] : ''}" data-meal="${w}"><b>${l}</b><small>${MEAL[m[w]] || 'à faire'}</small></button>`, o = outings(t);
   return `<div class="habit meal${ck.cuisine ? ' on' : ''}"><span class="box"></span><span>Cuisine midi et soir<small class="sub" style="display:block">Toucher : cuisiné, puis dehors${o ? ' · ' + o + ' dehors sur 7 j' : ''}</small><span class="mchips">${chip('m', 'Midi')}${chip('s', 'Soir')}</span></span></div>`;
@@ -77,7 +81,7 @@ function counters() { const c = {}; S.habits.forEach(h => c[h.id] = 0); Object.v
 function word(h) { return { lever: 'levers à 7 h', priere: 'prières du matin', sport: 'jours à bouger', courses: 'courses faites', cuisine: 'jours cuisinés', arret: 'arrêts à 22 h 30' }[h.id] || h.label.toLowerCase(); }
 function promises() { // engagements datés envers moi-même sur 28 jours
   const lim = key(addD(new Date(), -28)), t = today(); let kept = 0, late = 0, open = 0;
-  S.tasks.filter(x => x.due && x.due >= lim && x.due < t).forEach(x => { if (x.done && (x.doneAt || '').slice(0, 10) <= x.due) kept++; else if (x.done) late++; else open++; });
+  S.tasks.filter(x => x.due && x.due >= lim && x.due < t && !x.expired).forEach(x => { if (x.done && (x.doneAt || '').slice(0, 10) <= x.due) kept++; else if (x.done) late++; else open++; });
   return { kept, late, open };
 }
 function awardSeals() { // sceaux d'habitude, attribués automatiquement aux paliers
@@ -161,6 +165,8 @@ if (!S.news) S.news = [];
 S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
 if (!S.lib) S.lib = [];
 if (!S.recipes) S.recipes = [];
+// L'étape « Noter le repas du samedi dans le Journal » est remplacée par le retour après le repas.
+S.projects.forEach(p => { p.steps = p.steps.filter(x => !(/^Noter le repas du samedi dans le Journal/.test(x.title) && !x.done)); });
 if (S.journal) S.recipes.forEach(x => { const f = S.journal[x.jour + '|' + x.repas]; if (f && f.reussite && !(S.cookbook || {})[x.jour + '|' + x.repas]) { S.cookbook = S.cookbook || {}; const r = Object.assign({}, x); S.cookbook[x.jour + '|' + x.repas] = Object.assign(r, { fb: { reussite: f.reussite, temps: f.temps, refaire: f.refaire || '', notes: f.notes || '' } }); } });
 // Une recette déjà reçue pour aujourd'hui ou plus tard n'est jamais perdue si le tableur ne l'a plus.
 function mergeRecipes(old, fresh) { const t = today(), have = new Set(fresh.map(r => r.jour)); return (old || []).filter(r => r.jour >= t && !have.has(r.jour)).concat(fresh).sort((a, b) => (a.jour + a.repas).localeCompare(b.jour + b.repas)); }
@@ -331,17 +337,21 @@ async function sync(manual) {
 
 /* ---------- vues ---------- */
 const ROSE = '<svg class="rose" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="32" r="25" stroke-opacity=".5"/><path d="M32 4 37 27 60 32 37 37 32 60 27 37 4 32 27 27Z"/><path d="M32 18 34 30 46 32 34 34 32 46 30 34 18 32 30 30Z" stroke-opacity=".7"/></svg>';
+// Une tâche posée par Claude (menu de la semaine…) qui a plus de 2 jours de retard se range seule : elle ne compte pas comme parole non tenue.
+function expireClaude() { const lim = key(addD(new Date(), -2)); let n = 0; S.tasks.forEach(x => { if (x.src === 'claude' && !x.done && !x.expired && x.due && x.due < lim) { x.expired = true; n++; } }); if (n) save(); }
 function vToday() {
   const t = today(), doy = Math.floor((parse(t) - parse(t.slice(0, 4) + '-01-01')) / DAY), ck = S.checks[t] || {};
   const od = ofDay();
-  const due = S.tasks.filter(x => !x.done && x.due && x.due <= t).sort((a, b) => (a.due + (a.remindAt || '')).localeCompare(b.due + (b.remindAt || '')));
-  const loose = S.tasks.filter(x => !x.done && !x.due).slice(0, 3);
+  expireClaude();
+  const due = S.tasks.filter(x => !x.done && !x.expired && x.due && x.due <= t).sort((a, b) => (a.due + (a.remindAt || '')).localeCompare(b.due + (b.remindAt || '')));
+  const loose = S.tasks.filter(x => !x.done && !x.expired && !x.due).slice(0, 3);
   const doneToday = S.tasks.filter(x => x.done && (x.doneAt || '').slice(0, 10) === t);
   const steps = active().map(p => [p, nextAction(p)]).filter(([, s]) => s);
-  return `
+  const nt = triCount();
+  return `${nt ? `<a class="inbox" href="#trier"><span>${nt} note${nt > 1 ? 's' : ''} à trier</span><span>→</span></a>` : ''}
   <div class="muse">${od.w && od.w.image ? `<img class="muse-hero" src="${esc(od.w.image)}" alt="${esc(od.w.titre)}" data-zoom="today" onerror="this.remove()">` : ''}<div>${od.w ? `<span class="wt">${esc(od.w.titre)} · ${esc(od.w.auteur.split(',')[0])}</span>` : ''}<div class="line">${esc(od.line)}</div><q>${esc(od.q[0])}</q><cite>${esc(od.q[1])}</cite><span class="rule">Rule of the day: ${esc(od.r[0])}</span><a class="sub" href="#biblio" style="display:inline-block;margin-top:8px;color:var(--gold)">Bibliothèque du mois →</a></div></div>
   <section class="sec"><div class="sec-h">Fondations<small>${Object.values(ck).filter(Boolean).length}/${S.habits.length}</small></div>
-    <div class="grid2">${S.habits.map(h => h.id === 'cuisine' ? mealTile(t, ck) : `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div><button class="linkish" data-yesterday>Oubli d’hier ?</button></section>
+    <div class="grid2">${S.habits.map(h => h.id === 'cuisine' ? mealTileRO(t, ck) : `<button class="habit${ck[h.id] ? ' on' : ''}" ${h.prayer ? 'data-prayer' : `data-habit="${esc(h.id)}"`} aria-pressed="${!!ck[h.id]}"><span class="box"></span><span>${esc(h.label)}${h.prayer ? '<small class="sub" style="display:block">Toucher pour la lire</small>' : ''}${h.hint ? `<small class="sub" style="display:block">${esc(h.hint)}</small>` : ''}</span></button>`).join('')}</div><button class="linkish" data-yesterday>Oubli d’hier ?</button></section>
   <section class="sec"><div class="sec-h">À faire</div>
     ${due.concat(loose).concat(doneToday).map(taskRow).join('') || '<div class="empty">Rien d’échu aujourd’hui.</div>'}</section>
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
@@ -397,7 +407,10 @@ function cuisineCard() {
     if (st.end && !f.sentAt && !f.pending) { status = `Cuisiné en ${hm(f.temps || 0)}`; act = `<button class="btn gold" data-fbopen="${i}">Ton retour</button><button class="btn" data-recipe="${i}">Revoir</button>`; }
     if (f.sentAt || f.pending) { status = `<span class="stars">${stars(f.reussite)}</span>${f.temps ? ' · ' + hm(f.temps) : ''}`; act = `<button class="btn" data-recipe="${i}">Revoir</button>`; }
     if (!x.etapes) act = x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '';
-    return `<div class="meal"><span class="lbl">${esc(x.repas)}</span><b>${esc(x.titre)}</b><span class="sub">${status}</span><div class="btns">${act}</div></div>`;
+    const mv = meals(today())[mealW(x)], alt = !st.start && !(f.sentAt || f.pending) ? `<div class="alt"><button class="linkish${mv === 'c' ? ' on' : ''}" data-mset="${mealW(x)}|c">Cuisiné sans la fiche</button><button class="linkish${mv === 'd' ? ' on' : ''}" data-mset="${mealW(x)}|d">Pris dehors</button></div>` : '';
+    if (!st.start && mv === 'd') { status = 'Pris dehors'; act = ''; }
+    if (!st.start && mv === 'c') { status = 'Cuisiné sans la fiche'; act = ''; }
+    return `<div class="meal"><span class="lbl">${esc(x.repas)}</span><b>${esc(x.titre)}</b><span class="sub">${status}</span>${act ? `<div class="btns">${act}</div>` : ''}${alt}</div>`;
   }).join('')}</div>`;
 }
 function vRecettes() {
@@ -488,6 +501,7 @@ function openRecipe(x, fresh) {
       // Une recette refaite depuis la bibliothèque devient le repas du jour, avec son propre retour.
       if (fresh) { y = Object.assign({}, x, { jour: today(), repas: new Date().getHours() < 16 ? 'Midi' : 'Soir' }); delete y.fb; delete y.keptAt; const i = S.recipes.findIndex(r => fbKey(r) === fbKey(y)); if (i >= 0) S.recipes[i] = y; else S.recipes.push(y); S.rdone[rKey(y)] = st; delete S.rdone[k]; }
       (S.journal = S.journal || {})[fbKey(y)] = Object.assign(S.journal[fbKey(y)] && !S.journal[fbKey(y)].sentAt ? S.journal[fbKey(y)] : {}, { date: y.jour, repas: fbRepas(y), recette: y.titre, temps: Math.max(1, Math.round((st.end - (st.start || st.end)) / 60000)) });
+      { const was = held(y.jour); setMeal(y.jour, mealW(y), 'c'); autoJalons(); if (!was && held(y.jour)) setTimeout(() => toast('Jour tenu · cap maintenu'), 2600); }
       save();
       notifyAt(8900 + (y.repas === 'Soir' ? 1 : 0), 'Ton retour sur ' + y.titre, 'Comment c’était ? Une note et une ligne pour le Journal.', new Date(Date.now() + 45 * 60000), 'doux');
       toast('Bon appétit. Ton retour viendra après le repas.'); history.back(); return;
@@ -529,7 +543,7 @@ function vBord() {
   const hab = S.habits.map(h => { let k7 = 0; for (let i = 0; i < 7; i++) { if ((S.checks[key(addD(new Date(), -i))] || {})[h.id]) k7++; } const nx = MARKS.find(x => x > cnt[h.id]); return `<div class="card"><div class="row"><div class="grow"><span class="t">${esc(h.label)}</span><span class="sub">${cnt[h.id]} ${esc(word(h))} · ${k7}/7 cette semaine</span></div></div><div class="bar"><i style="width:${Math.round(k7 / 7 * 100)}%"></i></div></div>`; }).join('');
   const projs = S.projects.filter(x => x.status !== 'archive' || x.sealed);
   return `<section class="sec"><div class="sec-h">Grade<small>régularité sur 28 jours</small></div>
-  <div class="card"><span class="t" style="font-family:Cinzel,serif;font-size:22px">${esc(g.name)}</span><span class="sub">${g.r.kept} jour${g.r.kept > 1 ? 's' : ''} tenu${g.r.kept > 1 ? 's' : ''} sur ${Math.max(g.r.tot, 7)} comptés (${Math.round(g.r.rate * 100)} %)${g.next ? ' · ' + esc(g.next) + ' à ' + g.need + ' %' : ''}</span>
+  <div class="card"><span class="t" style="font-family:Playfair,serif;font-size:24px">${esc(g.name)}</span><span class="sub">${g.r.kept} jour${g.r.kept > 1 ? 's' : ''} tenu${g.r.kept > 1 ? 's' : ''} sur ${Math.max(g.r.tot, 7)} comptés (${Math.round(g.r.rate * 100)} %)${g.next ? ' · ' + esc(g.next) + ' à ' + g.need + ' %' : ''}</span>
   <span class="sub">Un jour est tenu avec ${FLOOR} fondations cochées. Le grade suit ta régularité : il monte et descend avec elle.</span></div></section>
   <section class="sec"><div class="sec-h">Cap<small>jamais deux jours de suite</small></div>
   <div class="card"><span class="t">${c.n} jour${c.n > 1 ? 's' : ''} sans deux manquements d’affilée</span><span class="sub">Un jour raté ne casse rien. Deux de suite remettent le compteur à zéro. Cette semaine : ${r7.kept} jour${r7.kept > 1 ? 's' : ''} tenu${r7.kept > 1 ? 's' : ''}.</span></div></section>
@@ -582,7 +596,7 @@ function vTri() {
 function vProjets() {
   const groups = {}; active().forEach(p => (groups[p.obj] = groups[p.obj] || []).push(p));
   return Object.keys(groups).map(g => `<section class="sec"><div class="sec-h">${esc(g)}</div>${groups[g].map(projCard).join('')}</section>`).join('')
-    + `<button class="btn soft" data-newproj>Nouveau projet</button>`;
+    + `<button class="btn soft" data-newproj>Nouveau projet</button>` + sleepBlock();
 }
 function stepRow(p, s) {
   if (s.kind === 'jalon' || s.kind === 'compteur') {
@@ -593,15 +607,19 @@ function stepRow(p, s) {
 }
 function projCard(p) {
   const s = nextAction(p), tracked = p.steps.filter(x => !x.done && x.kind && x.kind !== 'action'), done = p.steps.filter(x => x.done).length, open = openProj === p.id;
-  return `<div class="proj" id="p-${p.id}"><div class="row">${wax(p.seal[1], false)}<div class="grow" data-open="${p.id}"><h3>${esc(p.name)}</h3><span class="sub">sert : ${esc(p.sert)}</span></div><span class="sub">${done}/${p.steps.length}</span></div>
-  <div class="bar"><i style="width:${p.steps.length ? Math.round(done / p.steps.length * 100) : 0}%"></i></div>
-  ${s ? `<div class="next"><span class="lbl">Prochaine action</span>${stepRow(p, s)}</div>` : ''}${tracked.length ? `<div class="next"><span class="lbl">En cours</span>${tracked.map(x => stepRow(p, x)).join('')}</div>` : ''}${!s && !tracked.length ? '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>' : ''}
-  <button class="btn small" data-open="${p.id}">${open ? 'Replier' : 'Voir l’arborescence'}</button>
+  const first = s || tracked[0];
+  return `<div class="proj compact${open ? ' open' : ''}" id="p-${p.id}"><div class="row ph" data-open="${p.id}">${wax(p.seal[1], false)}<div class="grow"><h3>${esc(p.name)}</h3>${open ? `<span class="sub">sert : ${esc(p.sert)}</span>` : ''}</div><span class="sub">${done}/${p.steps.length}</span><span class="chev">${open ? '−' : '+'}</span></div>
+  <div class="bar thin"><i style="width:${p.steps.length ? Math.round(done / p.steps.length * 100) : 0}%"></i></div>
+  ${!open ? (first ? stepRow(p, first) : '<div class="cl">Plus d’étape : ajoute la suivante, ou archive le projet.</div>') : `${s ? `<div class="next"><span class="lbl">Prochaine action</span>${stepRow(p, s)}</div>` : ''}${tracked.length ? `<div class="next"><span class="lbl">En cours</span>${tracked.map(x => stepRow(p, x)).join('')}</div>` : ''}`}
   ${open ? `<div class="tree">${p.steps.map(x => `<div class="row${x.done ? ' done' : ''}">${!x.kind || x.kind === 'action' ? `<button class="chk" data-step="${p.id}|${x.id}" aria-label="Basculer"><span class="box${x.done ? ' on' : ''}"></span></button>` : `<span class="kind">${x.kind === 'jalon' ? '◷' : '#'}</span>`}<span class="t" style="font-weight:400;font-size:15px">${esc(x.title)}${x.kind && !x.done ? ` <small class="sub">· ${esc(kindLbl(x))}</small>` : ''}</span><button class="chip" data-delstep="${p.id}|${x.id}" aria-label="Supprimer l’étape">×</button></div>`).join('')}</div>
   <form class="btns" data-addstep="${p.id}"><input name="s" placeholder="Ajouter une étape" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
   <div class="btns"><button class="btn small" data-sleep="${p.id}">Mettre en sommeil</button><button class="btn small" data-accompli="${p.id}">Accompli : apposer le sceau</button><button class="btn small" data-archive="${p.id}">Archiver</button></div>` : ''}</div>`;
 }
 let openProj = null;
+function sleepBlock() {
+  const sl = S.projects.filter(p => p.status === 'sommeil'); if (!sl.length) return '';
+  return `<details class="sec sleepers"><summary class="sec-h">En sommeil<small>${sl.length}</small></summary>${sl.map(p => `<div class="srow"><div class="grow"><span class="t">${esc(p.name)}</span><button class="linkish sub" data-wakedate="${p.id}">${p.wake ? 'réveil le ' + esc(frDay(p.wake, { day: 'numeric', month: 'short' })) : 'fixer un réveil'}</button></div><button class="btn small" data-wake="${p.id}">Réveiller</button></div>`).join('')}<a class="linkish sub" href="#sommeil">Envies et plus tard →</a></details>`;
+}
 function vSommeil() {
   const sl = S.projects.filter(p => p.status === 'sommeil');
   return `<section class="sec"><div class="sec-h">Projets en sommeil</div>
@@ -619,33 +637,35 @@ function vCourses() {
   // Le samedi, les courses du dimanche se font aussi : les magasins sont fermés le dimanche.
   const sun = parse(t).getDay() === 6 ? key(addD(parse(t), 1)) : null;
   const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz' || k === sun), later = keys.filter(k => !now.includes(k));
-  const block = k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`;
+  const eur = v => parseFloat(String(v || '').replace(',', '.')) || 0, fmt = n => n.toFixed(2).replace('.', ',') + ' €';
+  const item = x => `<div class="si${x.done ? ' done' : ''}"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><details class="grow"><summary><span class="t">${esc(x.name)}</span>${x.qty ? `<span class="q">${esc(x.qty)}</span>` : ''}</summary>${x.note ? `<p class="sub">${esc(x.note)}</p>` : ''}<button class="linkish sub" data-delshop="${x.id}">Retirer de la liste</button></details>${eur(x.price) ? `<span class="pr">${fmt(eur(x.price))}</span>` : ''}</div>`;
+  const block = k => { const by = {}; g[k].sort(ord).forEach(x => (by[x.aisle || 'Divers'] = by[x.aisle || 'Divers'] || []).push(x)); const left = g[k].filter(x => !x.done), tot = left.reduce((n, x) => n + eur(x.price), 0);
+    return `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${left.length} à prendre${tot ? ' · ' + fmt(tot) : ''}</small></div>${Object.keys(by).map(a => `<div class="aisle">${esc(a)}</div>${by[a].map(item).join('')}`).join('')}</section>`; };
   const tab = (S.ui = S.ui || {}).ctab || 'jour', left = now.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0), nb = Object.keys(S.cookbook || {}).length;
   const tabs = `<nav class="ctabs">${[['jour', 'Aujourd’hui'], ['courses', 'Courses' + (left ? ' · ' + left : '')], ['recettes', 'Recettes' + (nb ? ' · ' + nb : '')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</nav>`;
   if (tab === 'jour') return tabs + cuisineCard();
   if (tab === 'recettes') return tabs + vRecettes();
   return `${tabs}${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
   ${later.length ? `<details class="sec"><summary class="btn small" style="list-style:none;display:inline-flex;align-items:center">Les jours suivants (${later.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0)} articles)</summary>${later.map(block).join('')}</details>` : ''}
-  <button class="btn soft" data-ticket>Photographier un ticket de caisse</button>
-  <form class="btns" data-addshop><input name="a" placeholder="Article et quantité" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
-  <div class="btns"><button class="btn small" data-sync>Synchroniser</button><button class="btn small" data-clearshop>Retirer les articles pris</button></div>
-  <p class="sub">${S.lastSync ? 'Dernière synchronisation : ' + esc(new Date(S.lastSync).toLocaleString('fr-FR')) : 'Pas encore synchronisé.'}</p>`;
+  <form class="addshop" data-addshop><input name="a" placeholder="Ajouter un article"><button class="btn small">+</button></form>
+  <details class="more"><summary class="linkish sub">Plus</summary><div class="btns"><button class="btn small" data-ticket>Photographier un ticket</button><button class="btn small" data-clearshop>Retirer les articles pris</button><button class="btn small" data-sync>Synchroniser</button></div><p class="sub">${S.lastSync ? 'Synchronisé le ' + esc(new Date(S.lastSync).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : ''}</p></details>`;
 }
 function vReglages() {
-  return `<label class="f">Identifiant du tableur de Claude<input id="sheetId" value="${esc(S.settings.sheetId)}" placeholder="Collé depuis l'adresse du tableur"></label>
-  <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
-  <button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
+  return `<button class="habit${S.settings.point ? ' on' : ''}" data-point aria-pressed="${!!S.settings.point}"><span class="box"></span><span>Rappel quotidien du point de 18 h 45</span></button>
   ${native ? `<div class="btns"><button class="btn small" data-exact>Autoriser les rappels à l'heure exacte</button></div>` : '<p class="sub">Sur le PC, les rappels ne sonnent que si la page est ouverte.</p>'}
+  <div class="sec-h">Sauvegarde</div>
+  <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
+  <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
+  <div class="sec-h">Version</div><p class="sub" id="ver">Compas V1</p><div class="btns"><button class="btn small" data-update>Chercher une mise à jour</button></div>
+  <details class="sec adv"><summary class="sec-h">Avancé</summary>
+  <label class="f">Identifiant du tableur de Claude<input id="sheetId" value="${esc(S.settings.sheetId)}" placeholder="Collé depuis l'adresse du tableur"></label>
+  <div class="btns"><button class="btn soft" data-savesheet>Enregistrer</button><button class="btn" data-sync>Synchroniser</button></div>
   <div class="sec-h">Relais vers Claude</div>
   <p class="sub">Envoie ton avancement (fondations, projets, tâches) vers ton tableur privé, que Claude lit à la demande et que le tableau de bord du PC affiche. Envoi automatique après chaque changement, quand il y a du réseau.</p>
   <label class="f">Adresse du relais<input id="relayUrl" value="${esc(S.settings.relayUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
   <label class="f">Jeton<input id="relayToken" value="${esc(S.settings.relayToken || '')}"></label>
   <div class="btns"><button class="btn soft" data-saverelay>Enregistrer</button><button class="btn" data-pushrelay>Envoyer maintenant</button></div>
-  <p class="sub">${S.relayAt ? 'Dernier envoi : ' + esc(new Date(S.relayAt).toLocaleString('fr-FR')) : 'Jamais envoyé.'}</p>
-  <div class="sec-h">Sauvegarde</div>
-  <p class="sub">Tes données vivent sur cet appareil. Copie la sauvegarde de temps en temps (dans une note, un mail à toi-même).</p>
-  <div class="btns"><button class="btn small" data-export>Copier la sauvegarde</button><button class="btn small" data-import>Restaurer une sauvegarde</button></div>
-  <div class="sec-h">Version</div><p class="sub" id="ver">Compas V1</p><div class="btns"><button class="btn small" data-update>Chercher une mise à jour</button></div>`;
+  <p class="sub">${S.relayAt ? 'Dernier envoi : ' + esc(new Date(S.relayAt).toLocaleString('fr-FR')) : 'Jamais envoyé.'}</p></details>`;
 }
 
 /* ---------- relais d'état (Claude et tableau de bord du PC) ---------- */
@@ -882,8 +902,8 @@ function render() {
   $('#title').textContent = title;
   $('#kicker').textContent = frDay(today());
   $('#view').innerHTML = fn();
-  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
-  const n = triCount(); $('#triCount').textContent = n ? '· ' + n : '';
+  const tabOf = { trier: 'aujourdhui', biblio: 'aujourdhui', sommeil: 'projets' }[r] || r;
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === tabOf));
   const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' de Claude';
   $('#fab').hidden = ['reglages', 'tableau', 'revue', 'frise', 'courses'].includes(r);
   if (r === 'trier') bindSwipe();
@@ -1045,7 +1065,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport],[data-meal],[data-cb],[data-ctab],[data-fbopen]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport],[data-meal],[data-cb],[data-ctab],[data-fbopen],[data-mset],[data-goj]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.meal) { const m = meals(t), c = S.checks[t] = S.checks[t] || {}, was = held(t); m[ds.meal] = { '': 'c', c: 'd', d: '' }[m[ds.meal] || '']; c.cuisine = !!(m.m && m.s && (m.m === 'c' || m.s === 'c')); const jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -1059,6 +1079,8 @@ document.addEventListener('click', async e => {
   if ('newproj' in ds) return projectSheet(null);
   if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
   if ('recipe' in ds) return recipeSheet(+ds.recipe);
+  if (ds.mset) { const [w, v] = ds.mset.split('|'), t = today(), was = held(t), cur = meals(t)[w]; setMeal(t, w, cur === v ? '' : v); const jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
+  if ('goj' in ds) { (S.ui = S.ui || {}).ctab = 'jour'; save(); }
   if (ds.ctab) { (S.ui = S.ui || {}).ctab = ds.ctab; save(); render(); scrollTo(0, 0); return; }
   if (ds.fbopen != null) { const x = S.recipes[+ds.fbopen]; if (x) openFeedback(x); return; }
   if (ds.cb) { const r = (S.cookbook || {})[ds.cb]; if (r) openRecipe(r, true); return; }

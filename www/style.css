@@ -245,3 +245,20 @@ body.rp-open{overflow:hidden}
 .rp.fs2 .cbody{font-size:28px}.rp.fs2 h2{font-size:33px}.rp.fs2 .rings{font-size:25px}.rp.fs2 .tmr .tleft{font-size:44px}
 .fbp{display:flex;flex-direction:column;gap:10px}.fbp h2{margin:0}.fbq{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-top:6px}
 .fbp textarea{width:100%}
+/* ——— revue du 31 décembre : épuration ——— */
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.inbox{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin:0 0 14px;border:1px solid var(--goldline);border-radius:14px;color:var(--gold);text-decoration:none;font-weight:600}
+a.habit{text-decoration:none;color:inherit}
+.meal .alt{display:flex;gap:16px;margin-top:6px}.meal .alt .linkish{border:0;background:none;padding:4px 0;font:inherit;font-size:14px;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.meal .alt .linkish.on{color:var(--gold)}
+.proj.compact{padding:14px 16px}.proj .ph{cursor:pointer;align-items:center}.proj .ph h3{margin:0;font-size:19px}.proj .chev{width:22px;text-align:center;color:var(--gold);font-size:20px}
+.bar.thin{height:2px;margin:8px 0 6px}.proj.compact>.row:not(.ph){margin-top:2px}
+.sleepers summary{cursor:pointer;list-style:none}.sleepers summary::-webkit-details-marker{display:none}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.srow .t{display:block}.srow .linkish{border:0;background:none;padding:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
+.aisle{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:14px 0 2px}
+.si{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.si.done{opacity:.45}.si.done .t{text-decoration:line-through}
+.si details summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding-top:3px}.si details summary::-webkit-details-marker{display:none}
+.si .t{font-size:17px}.si .q{font-size:14px;color:var(--mute)}.si .pr{font-size:14px;color:var(--mute);padding-top:4px;white-space:nowrap}
+.si details p{margin:6px 0}.si .linkish{border:0;background:none;padding:0;color:var(--late);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
+.addshop{display:flex;gap:8px;margin:18px 0 6px}.addshop input{flex:1}
+.more summary{list-style:none;cursor:pointer;display:inline-block;margin:8px 0;text-decoration:underline}.more summary::-webkit-details-marker{display:none}
+.adv>summary{cursor:pointer;list-style:none;margin-top:18px}.adv>summary::-webkit-details-marker{display:none}

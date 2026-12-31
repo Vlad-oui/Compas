@@ -195,3 +195,11 @@ b.q{color:var(--gold);font-weight:600}
 .cook h3{font-size:24px;margin:2px 0 8px}.cook .cbody{font-size:19px;line-height:1.5}.cook .ralerts{font-size:15px}
 .cnav{display:flex;gap:8px;margin-top:16px}.cnav .btn{flex:1;min-height:52px;font-size:16px}.cnav .btn[disabled]{opacity:.35}
 #rfb.pulse .fb{border-color:var(--gold);box-shadow:0 0 0 2px rgba(214,178,94,.35)}
+/* minuteur = bouton unique : toucher pour pause / reprise, appui long pour remettre à zéro */
+button.tmr{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.tmr .thint{font-size:12px;opacity:.65}.tmr.paused{background:transparent;border-style:dotted}
+.rmode{align-items:center}.rmode .grow{flex:1}
+.recipe-full.fs1{font-size:1.15em}.recipe-full.fs1 .cook .cbody{font-size:22px}.recipe-full.fs1 .cook h3{font-size:27px}.recipe-full.fs1 .tmr .tleft{font-size:26px}
+.recipe-full.fs2{font-size:1.32em}.recipe-full.fs2 .cook .cbody{font-size:26px}.recipe-full.fs2 .cook h3{font-size:31px}.recipe-full.fs2 .tmr .tleft{font-size:30px}
+.recipe-full.fs1 .ring,.recipe-full.fs1 .rstep{font-size:1.1em}.recipe-full.fs2 .ring,.recipe-full.fs2 .rstep{font-size:1.25em}
+.stars{color:var(--gold);letter-spacing:1px}

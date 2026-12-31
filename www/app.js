@@ -161,7 +161,7 @@ if (!S.news) S.news = [];
 S.habits.forEach(h => { if (h.id === 'sport') { h.label = 'Bouger'; delete h.hint; } });
 if (!S.lib) S.lib = [];
 if (!S.recipes) S.recipes = [];
-if (S.journal) S.recipes.forEach(x => { const f = S.journal[x.jour + '|' + x.repas]; if (f && f.reussite && !(S.cookbook || {})[x.jour + '|' + x.repas]) { S.cookbook = S.cookbook || {}; const r = Object.assign({}, x); delete r.anecdote; S.cookbook[x.jour + '|' + x.repas] = Object.assign(r, { fb: { reussite: f.reussite, temps: f.temps, refaire: f.refaire || '', notes: f.notes || '' } }); } });
+if (S.journal) S.recipes.forEach(x => { const f = S.journal[x.jour + '|' + x.repas]; if (f && f.reussite && !(S.cookbook || {})[x.jour + '|' + x.repas]) { S.cookbook = S.cookbook || {}; const r = Object.assign({}, x); S.cookbook[x.jour + '|' + x.repas] = Object.assign(r, { fb: { reussite: f.reussite, temps: f.temps, refaire: f.refaire || '', notes: f.notes || '' } }); } });
 // Une recette déjà reçue pour aujourd'hui ou plus tard n'est jamais perdue si le tableur ne l'a plus.
 function mergeRecipes(old, fresh) { const t = today(), have = new Set(fresh.map(r => r.jour)); return (old || []).filter(r => r.jour >= t && !have.has(r.jour)).concat(fresh).sort((a, b) => (a.jour + a.repas).localeCompare(b.jour + b.repas)); }
 if ((S.stepsV || 1) < 2) {
@@ -347,51 +347,12 @@ function vToday() {
   <section class="sec"><div class="sec-h">Prochaines étapes</div>
     ${steps.map(([p, s]) => `<div class="card"><div class="row"><button class="chk" data-step="${p.id}|${s.id}" aria-label="Étape faite"><span class="box"></span></button><div class="grow" data-open="${p.id}"><span class="t">${esc(s.title)}</span><span class="sub">${esc(p.name)}${s.due ? ` · <span class="${s.due < today() ? 'warn' : ''}">prévu ${esc(frDay(s.due, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>` : ' · sert : ' + esc(p.sert)}</span></div></div></div>`).join('') || '<div class="empty">Aucun projet actif.</div>'}</section>`;
 }
-function cuisineCard() {
-  const r = (S.recipes || []).filter(x => x.jour === today());
-  if (!r.length) return '<div class="empty">Pas de recette prévue aujourd’hui.</div>';
-  const an = r.map(x => x.anecdote).filter(Boolean)[0];
-  return `${an ? `<div class="muse anec"><div><span class="wt">Histoire du jour</span><p>${esc(an)}</p></div></div>` : ''}<section class="sec"><div class="sec-h">Recettes du jour</div><div class="recipes">${r.map(x => {
-    const i = S.recipes.indexOf(x), inner = `<span class="lbl">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><b>${esc(x.titre)}</b>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}<span class="go">Ouvrir la recette →</span>`;
-    return x.etapes ? `<button class="recipe" data-recipe="${i}">${inner}</button>` : `<a class="recipe" href="${esc(x.lien)}" target="_blank" rel="noopener">${inner}</a>`;
-  }).join('')}</div></section>`;
-}
 const lines = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
 // Journal de cuisine : le retour se donne dans la fiche, le relais l'écrit dans « Suivi des recettes » › Journal.
 const fbKey = x => x.jour + '|' + x.repas;
 function fbRepas(x) { const d = frDay(x.jour, { weekday: 'long' }); return d.charAt(0).toUpperCase() + d.slice(1) + ' ' + (x.repas || '').toLowerCase(); }
-function fbBlock(x) {
-  const f = ((S.journal = S.journal || {})[fbKey(x)]) || {}, stars = [1, 2, 3, 4, 5].map(n => `<button class="fbstar${(f.reussite || 0) >= n ? ' on' : ''}" data-fbr="${n}" aria-label="${n} sur 5">${n}</button>`).join('');
-  const st = f.sentAt ? `Envoyé au Journal le ${esc(new Date(f.sentAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : f.reussite ? 'En attente d’envoi (réseau)' : 'Après le repas : 20 secondes.';
-  return `<div class="dayh">Ton retour pour le Journal</div><div class="fb">
-  <div class="fbrow"><span>Réussite</span><div class="fbstars">${stars}</div></div>
-  <div class="fbrow"><span>Temps réel</span><input id="fbt" type="number" inputmode="numeric" min="0" max="300" placeholder="min" value="${f.temps || ''}"><span class="sub">min</span></div>
-  <div class="fbrow"><span>À refaire ?</span><div class="fbyn"><button class="chip${f.refaire === 'Oui' ? ' on' : ''}" data-fby="Oui">Oui</button><button class="chip${f.refaire === 'Non' ? ' on' : ''}" data-fby="Non">Non</button></div></div>
-  <textarea id="fbn" rows="2" placeholder="Ce qui a coincé, ce que tu changerais">${esc(f.notes || '')}</textarea>
-  <div class="btns"><button class="btn small gold" data-fbsend>Envoyer au Journal</button><span class="sub" id="fbs">${st}</span></div></div>`;
-}
-function bindFb(sh, x) {
-  const k = fbKey(x), f = (S.journal[k] = S.journal[k] || { date: x.jour, repas: fbRepas(x), recette: x.titre });
-  sh.querySelectorAll('[data-fbr]').forEach(b => b.addEventListener('click', () => { f.reussite = +b.dataset.fbr; sh.querySelectorAll('[data-fbr]').forEach(z => z.classList.toggle('on', +z.dataset.fbr <= f.reussite)); save(); }));
-  sh.querySelectorAll('[data-fby]').forEach(b => b.addEventListener('click', () => { f.refaire = b.dataset.fby; sh.querySelectorAll('[data-fby]').forEach(z => z.classList.toggle('on', z === b)); save(); }));
-  const t = sh.querySelector('#fbt'), n = sh.querySelector('#fbn');
-  t.addEventListener('change', () => { f.temps = t.value ? +t.value : ''; save(); }); n.addEventListener('change', () => { f.notes = n.value.trim(); save(); });
-  sh.querySelector('[data-fbsend]').addEventListener('click', async () => {
-    f.temps = t.value ? +t.value : ''; f.notes = n.value.trim();
-    if (!f.reussite) return toast('Donne une note de réussite, de 1 à 5');
-    f.sentAt = null; f.pending = true; keepRecipe(x, f); save(); const ok = await sendJournal(true); const el = sh.querySelector('#fbs'); if (el) el.textContent = ok ? 'Envoyé au Journal' : 'En attente d’envoi (réseau)';
-  });
-}
 // Bibliothèque des recettes réalisées : toute recette qui a reçu un retour y est gardée, avec ce retour.
-function keepRecipe(x, f) { S.cookbook = S.cookbook || {}; const r = Object.assign({}, x); delete r.anecdote; S.cookbook[fbKey(x)] = Object.assign(r, { fb: { reussite: f.reussite, temps: f.temps, refaire: f.refaire || '', notes: f.notes || '' }, keptAt: new Date().toISOString() }); }
-function vRecettes() {
-  const all = Object.entries(S.cookbook || {}).sort((a, b) => (b[1].jour + b[1].repas).localeCompare(a[1].jour + a[1].repas));
-  if (!all.length) return `<div class="empty">Aucune recette réalisée pour l’instant. Une recette entre ici dès que tu envoies son retour au Journal, en bas de la fiche.</div>`;
-  const star = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
-  return `<p class="sub">${all.length} recette${all.length > 1 ? 's' : ''} réalisée${all.length > 1 ? 's' : ''}, la plus récente en premier. Toucher pour la refaire.</p>
-  <input type="search" id="cbq" placeholder="Chercher (poulet, ratatouille…)" style="width:100%;margin:8px 0 14px">
-  <div class="recipes" id="cbl">${all.map(([k, r]) => `<button class="recipe" data-cb="${esc(k)}" data-cbt="${esc((r.titre + ' ' + r.ingredients).toLowerCase())}"><span class="lbl">${esc(frDay(r.jour, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(r.repas)}${r.fb.refaire === 'Oui' ? ' · à refaire' : ''}</span><b>${esc(r.titre)}</b><span class="sub"><span class="stars">${star(r.fb.reussite)}</span>${r.fb.temps ? ' · ' + r.fb.temps + ' min' : ''}${r.fb.notes ? ' · ' + esc(r.fb.notes) : ''}</span></button>`).join('')}</div>`;
-}
+function keepRecipe(x, f) { S.cookbook = S.cookbook || {}; const r = Object.assign({}, x); delete r.fb; S.cookbook[fbKey(x)] = Object.assign(r, { fb: { reussite: f.reussite, temps: f.temps, refaire: f.refaire || '', notes: f.notes || '' }, keptAt: new Date().toISOString() }); }
 async function sendJournal(manual) {
   const u = S.settings.relayUrl, tk = S.settings.relayToken, list = Object.values(S.journal || {}).filter(f => f.pending);
   if (!list.length) return true; if (!u || !tk) { if (manual) toast('Relais non configuré (Réglages)'); return false; }
@@ -421,17 +382,54 @@ function wakeOff() { if (KA) { try { KA.allowSleep(); } catch (e) {} } try { if 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && document.querySelector('#sheet .recipe-full')) wakeOn(); });
 document.addEventListener('input', e => { if (e.target.id !== 'cbq') return; const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#cbl [data-cbt]').forEach(b => { b.hidden = !!q && !b.dataset.cbt.includes(q); }); });
 
+// ——— Cuisine : trois onglets (Aujourd'hui · Courses · Recettes) et recette en plein écran ———
+const rKey = (x, fresh) => (fresh ? 'cb:' : 'r:') + x.jour + ':' + x.repas;
+const rState = x => (S.rdone || {})[rKey(x)] || {};
+const hm = min => min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min';
+const stars = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
+function cuisineCard() {
+  const r = (S.recipes || []).filter(x => x.jour === today());
+  if (!r.length) return '<div class="empty">Pas de recette prévue aujourd’hui.</div>';
+  return `<div class="meals">${r.map(x => {
+    const i = S.recipes.indexOf(x), st = rState(x), f = (S.journal || {})[fbKey(x)] || {}, P = recipeSteps(x).P;
+    let status = `${x.duree ? esc(x.duree) : ''}`, act = `<button class="btn gold" data-recipe="${i}">Commencer</button>`;
+    if (st.start && !st.end) { status = `En cours · étape ${Math.max(1, st.cur + 2)} sur ${P.length + 2}`; act = `<button class="btn gold" data-recipe="${i}">Reprendre</button>`; }
+    if (st.end && !f.sentAt && !f.pending) { status = `Cuisiné en ${hm(f.temps || 0)}`; act = `<button class="btn gold" data-fbopen="${i}">Ton retour</button><button class="btn" data-recipe="${i}">Revoir</button>`; }
+    if (f.sentAt || f.pending) { status = `<span class="stars">${stars(f.reussite)}</span>${f.temps ? ' · ' + hm(f.temps) : ''}`; act = `<button class="btn" data-recipe="${i}">Revoir</button>`; }
+    if (!x.etapes) act = x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '';
+    return `<div class="meal"><span class="lbl">${esc(x.repas)}</span><b>${esc(x.titre)}</b><span class="sub">${status}</span><div class="btns">${act}</div></div>`;
+  }).join('')}</div>`;
+}
+function vRecettes() {
+  const all = Object.entries(S.cookbook || {}).sort((a, b) => (b[1].jour + b[1].repas).localeCompare(a[1].jour + a[1].repas));
+  if (!all.length) return `<div class="empty">Aucune recette réalisée pour l’instant. Une recette arrive ici quand tu donnes ton retour, après le repas.</div>`;
+  return `<input type="search" id="cbq" class="cbq" placeholder="Chercher : poulet, ratatouille…">
+  <div class="cbl" id="cbl">${all.map(([k, r]) => `<button class="cbi" data-cb="${esc(k)}" data-cbt="${esc((r.titre + ' ' + (r.ingredients || '')).toLowerCase())}"><b>${esc(r.titre)}</b><span class="sub"><span class="stars">${stars(r.fb.reussite)}</span> · ${esc(frDay(r.jour, { day: 'numeric', month: 'short' }))}${r.fb.temps ? ' · ' + hm(r.fb.temps) : ''}${r.fb.refaire === 'Oui' ? ' · à refaire' : ''}</span></button>`).join('')}</div>`;
+}
+
+// Étapes : « Sortir et peser » devient l'écran des ingrédients ; « Réussi si » et « Piège » vont à l'étape qui en parle.
+const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const STOP = new Set('apres avant avec dans pendant quand cette cette leurs plus pour sans sous sont tout toute tous elle elles doit encore entre comme alors'.split(' '));
+const words = t => new Set(nrm(t).split(/[^a-z]+/).filter(w => w.length >= 5 && !STOP.has(w)));
+function bestStep(text, P) { const w = words(text); let best = -1, sc = 0; P.forEach((p, j) => { const s = [...words(p.title + ' ' + p.body)].filter(z => w.has(z)).length; if (s >= sc && s > 0) { sc = s; best = j; } }); return [best, sc]; }
+function recipeSteps(x) {
+  let P = parseSteps(x), prep = '';
+  if (P.length && /^sortir/i.test(P[0].title || P[0].body)) { prep = P[0].body; P = P.slice(1); }
+  if (P.length) {
+    const [ok, so] = x.reussi ? bestStep(x.reussi, P) : [-1, 0], [ko] = x.piege ? bestStep(x.piege, P) : [-1, 0];
+    const okAt = so >= 2 ? ok : P.length - 1, koAt = ko >= 0 ? ko : Math.max(0, P.findIndex(p => p.min) );
+    if (x.reussi) P[okAt].ok = x.reussi; if (x.piege) P[koAt].ko = x.piege;
+  }
+  return { P, prep, ING: lines(x.ingredients) };
+}
+
 function recipeSheet(i) { const x = S.recipes[i]; if (x) openRecipe(x); }
 function openRecipe(x, fresh) {
-  const k = (fresh ? 'cb:' : 'r:') + x.jour + ':' + x.repas; S.rdone = S.rdone || {}; if (fresh) delete S.rdone[k];
+  closeRecipe(true);
+  const k = rKey(x, fresh); S.rdone = S.rdone || {}; if (fresh) delete S.rdone[k];
   const st = S.rdone[k] = S.rdone[k] || {};
-  // « Sortir et peser » est toujours la première étape : la ligne de la recette qui le dit devient l'écran des ingrédients.
-  let P = parseSteps(x); const ING = lines(x.ingredients); let prep = '';
-  if (P.length && /^sortir/i.test(P[0].title || P[0].body)) { prep = P[0].body; P = P.slice(1); }
-  const N = P.length;
-  if (st.cur == null) st.cur = ING.length || prep ? -1 : 0;
-  if (!st.mode) st.mode = 'cook';
-  const fs = S.settings.rsize || 0;
+  const { P, prep, ING } = recipeSteps(x), N = P.length, LAST = N; // -2 ouverture, -1 sortir et peser, 0..N-1 étapes, N bon appétit
+  if (st.cur == null || st.cur < -2) st.cur = -2;
   const tmr = j => { let v = st['t' + j]; if (typeof v === 'number') v = st['t' + j] = { s: v, p: null, d: 0 }; return v || null; };
   const el = v => (v.p || Date.now()) - v.s - v.d;
   const base = j => 9000 + j * 20, label = j => P[j].title || x.titre;
@@ -441,58 +439,86 @@ function openRecipe(x, fresh) {
   const unsched = j => { for (let n = 0; n <= P[j].alerts.length; n++) cancelNotif(base(j) + n); };
   const state = j => { const v = tmr(j); if (!v) return 'idle'; return el(v) >= P[j].min * 60000 ? 'done' : v.p ? 'paused' : 'run'; };
   const nextAl = j => { const e = el(tmr(j)); const a = P[j].alerts.find(a => a[0] * 60000 > e); return a ? [a[0] * 60000 - e, a[1]] : null; };
-  const timerUI = (j, compact) => { const p = P[j]; if (!p.min) return ''; const s = state(j);
-    if (s === 'idle') return compact ? '' : `<button class="btn small gold" data-tstart="${j}">Lancer le minuteur ${p.min} min</button>`;
-    return `<button class="tmr${compact ? ' compact' : ''} ${s}" data-tj="${j}" ${s === 'done' ? '' : `data-tpause="${j}"`}>${compact ? `<b class="tl">${esc(label(j))}</b>` : ''}<span class="tleft"></span><span class="thint">${s === 'done' ? 'Appui long : remettre à zéro' : s === 'paused' ? 'Toucher pour reprendre' : 'Toucher pour mettre en pause'}</span><span class="tnext"></span></button>`; };
-  const alertsUI = j => P[j].alerts.length ? `<ul class="ralerts" data-aj="${j}">${P[j].alerts.map(a => `<li>à ${a[0]} min : ${esc(a[1])}</li>`).join('')}</ul>` : '';
-  const stepHead = j => P[j].title ? `<b>${esc(P[j].title)}</b> ` : '';
-  const ingUI = () => `${prep ? `<p class="cbody">${qb(esc(prep))}</p>` : ''}<div class="rings">${ING.map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}> <span>${qb(esc(t))}</span></label>`).join('')}</div>`;
-  const durMin = parseDur(x.duree), off = ING.length || prep ? 1 : 0;
-  const summary = () => `<div class="rsum"><div class="dchips">${ING.length || prep ? `<button class="dchip${ING.every((_, j) => st['i' + j]) ? ' done' : ''}${st.mode === 'cook' && st.cur === -1 ? ' cur' : ''}" data-goto="-1">1. Sortir et peser</button>` : ''}${P.map((p, j) => `<button class="dchip${st['s' + j] ? ' done' : ''}${st.mode === 'cook' && st.cur === j ? ' cur' : ''}" data-goto="${j}">${j + off + 1}. ${esc(p.title || 'Étape')}${p.min ? ` <span class="tm">⏱ ${p.min}</span>` : ''}</button>`).join('')}</div>${durMin ? `<span class="sub" id="rend"></span>` : ''}</div>`;
-  const listUI = () => `${off ? `<div class="dayh">1. Sortir et peser</div>${ingUI()}` : ''}<div class="dayh">Étapes</div><div class="rsteps">${P.map((p, j) => `<div class="rstep${st['s' + j] ? ' done' : ''}" data-rstep="${j}"><span class="n">${j + off + 1}</span><div>${stepHead(j)}${qb(esc(p.body))}${alertsUI(j)}${timerUI(j)}</div></div>`).join('')}</div>`;
-  const others = () => P.map((_, j) => j).filter(j => j !== st.cur && ['run', 'paused'].includes(state(j)));
-  const cookUI = () => { const c = st.cur, last = c === N - 1;
-    const strip = others().map(j => timerUI(j, true)).join('');
-    const body = c < 0 ? `<h3>Sortir et peser</h3>${ingUI()}` : `<h3>${esc(P[c].title || 'Étape ' + (c + off + 1))}</h3><p class="cbody">${qb(esc(P[c].body))}</p>${alertsUI(c)}${timerUI(c)}`;
-    return `<div class="cook">${strip ? `<div class="cstrip">${strip}</div>` : ''}<div class="ctop">Étape ${c + off + 1} sur ${N + off}</div>${body}
-      <div class="cnav"><button class="btn" data-cprev ${c <= (off ? -1 : 0) ? 'disabled' : ''}>← Précédente</button><button class="btn gold" data-cnext>${last ? 'Terminer ✓' : c < 0 ? 'C’est sorti →' : 'Fait, suivante →'}</button></div></div>`; };
-
-  openSheet(`<div class="recipe-full fs${fs}"><span class="kicker">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><h2>${esc(x.titre)}</h2>
-  <div class="rmode"><button class="chip" data-rmode="cook">Pas à pas</button><button class="chip" data-rmode="list">Liste</button><span class="grow"></span><button class="chip" data-rsize aria-label="Taille du texte">${['A', 'A+', 'A++'][fs]}</button></div>
-  <div id="rsumw"></div><div id="rbody"></div>
-  ${x.reussi ? `<div class="rbox ok"><b>C’est réussi si</b> ${esc(x.reussi)}</div>` : ''}${x.piege ? `<div class="rbox ko"><b>Piège</b> ${esc(x.piege)}</div>` : ''}${x.conserver ? `<div class="rbox"><b>À garder</b> ${esc(x.conserver)}</div>` : ''}
-  <div id="rfb">${fbBlock(x)}</div>
-  <div class="btns"><button class="btn gold" data-do="close">Fermer</button>${x.lien ? `<a class="btn" href="${esc(x.lien)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Diapositive</a>` : ''}</div></div>`);
-  const sh = $('#sheet'); bindFb(sh, x); wakeOn();
-  const paint = () => { sh.querySelector('#rsumw').innerHTML = summary(); sh.querySelector('#rbody').innerHTML = st.mode === 'cook' ? cookUI() : listUI(); sh.querySelectorAll('[data-rmode]').forEach(b => b.classList.toggle('on', b.dataset.rmode === (st.mode || 'list'))); tick(); };
-  const finish = () => { if (!P.every((_, j) => st['s' + j])) return; const f = sh.querySelector('#rfb'); if (f) { f.classList.add('pulse'); setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); } toast('Recette terminée : note ton retour pour le Journal'); };
+  const timerUI = (j, mini) => { const p = P[j]; if (!p.min) return ''; const s = state(j);
+    if (s === 'idle') return mini ? '' : `<button class="tmr idle" data-tstart="${j}"><span class="tleft">⏱ ${p.min} min</span><span class="thint">Toucher pour lancer</span></button>`;
+    return `<button class="tmr ${s}${mini ? ' mini' : ''}" data-tj="${j}" ${s === 'done' ? '' : `data-tpause="${j}"`}>${mini ? `<b class="tl">${esc(label(j))}</b>` : ''}<span class="tleft"></span>${mini ? '' : `<span class="thint">${s === 'done' ? 'Terminé · appui long pour remettre à zéro' : s === 'paused' ? 'En pause · toucher pour reprendre' : 'Toucher pour mettre en pause'}</span>`}<span class="tnext"></span></button>`; };
+  const alertsUI = j => P[j].alerts.length ? `<ul class="ralerts" data-aj="${j}">${P[j].alerts.map(a => `<li><span>${a[0]} min</span> ${esc(a[1])}</li>`).join('')}</ul>` : '';
+  const finAt = () => { const d = parseDur(x.duree); return d ? new Date(Date.now() + d * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : ''; };
+  const screen = c => {
+    if (c === -2) return `<span class="kicker">${esc(x.repas)}${x.duree ? ' · ' + esc(x.duree) : ''}</span><h1>${esc(x.titre)}</h1>${x.note ? `<p class="lead">${esc(x.note)}</p>` : ''}${x.anecdote ? `<div class="story"><span class="kicker">Histoire</span><p>${esc(x.anecdote)}</p></div>` : ''}${!st.start && finAt() ? `<p class="sub">En commençant maintenant, à table vers ${finAt()}.</p>` : ''}`;
+    if (c === -1) return `<h2>Sortir et peser</h2>${prep ? `<p class="cbody">${qb(esc(prep))}</p>` : ''}<div class="rings">${ING.map((t, j) => `<label class="ring"><input type="checkbox" data-ring="${j}" ${st['i' + j] ? 'checked' : ''}><span>${qb(esc(t))}</span></label>`).join('')}</div>`;
+    if (c === LAST) return `<h1>Bon appétit</h1>${x.conserver ? `<div class="tip keep"><b>À garder</b> ${esc(x.conserver)}</div>` : ''}<p class="sub">Touche « Bon appétit » quand tu passes à table : le temps de la recette est noté. Ton retour viendra après le repas.</p>`;
+    const p = P[c];
+    return `<h2>${esc(p.title || 'Étape ' + (c + 2))}</h2><p class="cbody">${qb(esc(p.body))}</p>${p.ko ? `<div class="tip ko"><b>Piège</b> ${esc(p.ko)}</div>` : ''}${p.ok ? `<div class="tip ok"><b>C’est réussi si</b> ${esc(p.ok)}</div>` : ''}${timerUI(c)}${alertsUI(c)}`;
+  };
+  const prog = () => { const n = N + 2, at = st.cur + 1; return st.cur < -1 ? '' : `<div class="prog">${Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'on' : i === at ? 'cur' : ''}"></i>`).join('')}</div>`; };
+  const nav = () => { const c = st.cur;
+    if (c === -2) return `<button class="btn gold wide" data-rnext>${st.start ? 'Reprendre' : 'Commencer'}</button>`;
+    if (c === LAST) return `<button class="btn" data-rprev>←</button><button class="btn gold wide" data-rdone>Bon appétit ✓</button>`;
+    return `<button class="btn" data-rprev>←</button><button class="btn gold wide" data-rnext>${c === -1 ? 'C’est sorti' : 'Fait'} →</button>`; };
+  const strip = () => P.map((_, j) => j).filter(j => j !== st.cur && ['run', 'paused', 'done'].includes(state(j)) && !(state(j) === 'done' && st['s' + j])).map(j => timerUI(j, true)).join('');
+  const fs = S.settings.rsize || 0;
+  const rp = document.createElement('div'); rp.id = 'rp'; rp.className = 'rp fs' + fs;
+  rp.innerHTML = `<header class="rp-h"><button class="ib" data-rclose aria-label="Retour">←</button><span class="rp-t">${esc(x.titre)}</span><button class="ib" data-rsize aria-label="Taille du texte">${['A', 'A+', 'A++'][fs]}</button></header><div class="rp-strip"></div><main class="rp-m"></main><footer class="rp-f"><div class="rp-p"></div><div class="rp-n"></div></footer>`;
+  document.body.appendChild(rp); document.body.classList.add('rp-open'); history.pushState({ rp: 1 }, ''); wakeOn();
+  const paint = () => { rp.querySelector('.rp-m').innerHTML = `<div class="rp-c">${screen(st.cur)}</div>`; rp.querySelector('.rp-m').scrollTop = 0; rp.querySelector('.rp-p').innerHTML = prog(); rp.querySelector('.rp-n').innerHTML = nav(); rp.querySelector('.rp-strip').innerHTML = strip(); tick(); };
+  const go = d => { st.cur = Math.min(LAST, Math.max(-2, st.cur + d)); save(); paint(); };
   function tick() {
-    const re = sh.querySelector('#rend'); if (re) { const left = durMin; re.textContent = P.some((_, j) => tmr(j)) ? '' : `Si tu commences maintenant : fin vers ${new Date(Date.now() + left * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}`; }
-    sh.querySelectorAll('.tmr[data-tj]').forEach(b => { const j = +b.dataset.tj, v = tmr(j); if (!v) return; const e = el(v), s = state(j);
-      if (s === 'done' && !b.classList.contains('done')) return paint();
-      b.querySelector('.tleft').textContent = s === 'done' ? 'Terminé' : mmss(P[j].min * 60000 - e) + (s === 'paused' ? ' · en pause' : '');
+    rp.querySelectorAll('.tmr[data-tj]').forEach(b => { const j = +b.dataset.tj, v = tmr(j); if (!v) return; const e = el(v), s = state(j);
+      if (!b.classList.contains(s)) return paint();
+      b.querySelector('.tleft').textContent = s === 'done' ? 'Terminé' : mmss(P[j].min * 60000 - e);
       const na = s === 'done' ? null : nextAl(j); b.querySelector('.tnext').textContent = na ? `Dans ${mmss(na[0])} : ${na[1]}` : ''; });
-    sh.querySelectorAll('.ralerts[data-aj]').forEach(u => { const j = +u.dataset.aj, v = tmr(j); if (!v) return; const e = el(v); u.querySelectorAll('li').forEach((li, n) => li.classList.toggle('past', e >= P[j].alerts[n][0] * 60000)); });
+    rp.querySelectorAll('.ralerts[data-aj]').forEach(u => { const j = +u.dataset.aj, v = tmr(j); if (!v) return; const e = el(v); u.querySelectorAll('li').forEach((li, n) => li.classList.toggle('past', e >= P[j].alerts[n][0] * 60000)); });
   }
   const lp = { t: null, fired: false };
-  sh.addEventListener('pointerdown', e => { const b = e.target.closest('.tmr[data-tj]'); if (!b) return; clearTimeout(lp.t); lp.t = setTimeout(() => { const j = +b.dataset.tj; lp.fired = true; if (!confirm('Remettre ce minuteur à zéro ?')) return; unsched(j); delete st['t' + j]; save(); paint(); }, 700); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => sh.addEventListener(ev, () => clearTimeout(lp.t)));
-  sh.addEventListener('change', e => { const r = e.target.closest('[data-ring]'); if (r) { st['i' + r.dataset.ring] = r.checked; save(); sh.querySelector('#rsumw').innerHTML = summary(); } });
-  sh.addEventListener('click', e => {
+  rp.addEventListener('pointerdown', e => { const b = e.target.closest('.tmr[data-tj]'); if (!b) return; clearTimeout(lp.t); lp.t = setTimeout(() => { const j = +b.dataset.tj; lp.fired = true; if (!confirm('Remettre ce minuteur à zéro ?')) return; unsched(j); delete st['t' + j]; save(); paint(); }, 700); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => rp.addEventListener(ev, () => clearTimeout(lp.t)));
+  rp.addEventListener('change', e => { const r = e.target.closest('[data-ring]'); if (r) { st['i' + r.dataset.ring] = r.checked; save(); } });
+  rp.addEventListener('click', e => {
     if (lp.fired) { lp.fired = false; return; }
-    const t = e.target.closest('[data-tstart],[data-tpause],[data-rmode],[data-goto],[data-cprev],[data-cnext],[data-rstep],[data-rsize]'); if (!t || !sh.contains(t)) return;
-    const d = t.dataset;
-    if ('rsize' in d) { S.settings.rsize = ((S.settings.rsize || 0) + 1) % 3; save(); const r = sh.querySelector('.recipe-full'); r.className = 'recipe-full fs' + S.settings.rsize; t.textContent = ['A', 'A+', 'A++'][S.settings.rsize]; return; }
-    if (d.tstart != null) { e.stopPropagation(); const j = +d.tstart; st['t' + j] = { s: Date.now(), p: null, d: 0 }; save(); sched(j); return paint(); }
-    if (d.tpause != null) { e.stopPropagation(); const j = +d.tpause, v = tmr(j); if (v.p) { v.d += Date.now() - v.p; v.p = null; sched(j); } else { v.p = Date.now(); unsched(j); } save(); return paint(); }
-    if (d.rmode) { st.mode = d.rmode; save(); return paint(); }
-    if (d.goto != null) { st.mode = 'cook'; st.cur = +d.goto; save(); return paint(); }
-    if ('cprev' in d) { st.cur = Math.max(off ? -1 : 0, st.cur - 1); save(); return paint(); }
-    if ('cnext' in d) { if (st.cur >= 0) st['s' + st.cur] = true; if (st.cur < N - 1) st.cur++; save(); paint(); sh.scrollTop = 0; if (st.cur === N - 1 && st['s' + st.cur]) finish(); return; }
-    if (d.rstep != null) { if (e.target.closest('.tmr,button')) return; const j = d.rstep; st['s' + j] = !st['s' + j]; save(); paint(); if (st['s' + j]) finish(); }
+    const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+    if ('rclose' in d) return history.back();
+    if ('rsize' in d) { S.settings.rsize = ((S.settings.rsize || 0) + 1) % 3; save(); rp.className = 'rp fs' + S.settings.rsize; t.textContent = ['A', 'A+', 'A++'][S.settings.rsize]; return; }
+    if (d.tstart != null) { const j = +d.tstart; st['t' + j] = { s: Date.now(), p: null, d: 0 }; save(); sched(j); return paint(); }
+    if (d.tpause != null) { const j = +d.tpause, v = tmr(j); if (v.p) { v.d += Date.now() - v.p; v.p = null; sched(j); } else { v.p = Date.now(); unsched(j); } save(); return paint(); }
+    if ('rprev' in d) return go(-1);
+    if ('rnext' in d) { if (st.cur === -2 && !st.start) st.start = Date.now(); if (st.cur >= 0) st['s' + st.cur] = true; return go(1); }
+    if ('rdone' in d) {
+      st.end = Date.now(); let y = x;
+      // Une recette refaite depuis la bibliothèque devient le repas du jour, avec son propre retour.
+      if (fresh) { y = Object.assign({}, x, { jour: today(), repas: new Date().getHours() < 16 ? 'Midi' : 'Soir' }); delete y.fb; delete y.keptAt; const i = S.recipes.findIndex(r => fbKey(r) === fbKey(y)); if (i >= 0) S.recipes[i] = y; else S.recipes.push(y); S.rdone[rKey(y)] = st; delete S.rdone[k]; }
+      (S.journal = S.journal || {})[fbKey(y)] = Object.assign(S.journal[fbKey(y)] && !S.journal[fbKey(y)].sentAt ? S.journal[fbKey(y)] : {}, { date: y.jour, repas: fbRepas(y), recette: y.titre, temps: Math.max(1, Math.round((st.end - (st.start || st.end)) / 60000)) });
+      save();
+      notifyAt(8900 + (y.repas === 'Soir' ? 1 : 0), 'Ton retour sur ' + y.titre, 'Comment c’était ? Une note et une ligne pour le Journal.', new Date(Date.now() + 45 * 60000), 'doux');
+      toast('Bon appétit. Ton retour viendra après le repas.'); history.back(); return;
+    }
   });
-  paint(); clearInterval(window.__rt); window.__rt = setInterval(() => { if (!document.body.contains(sh) || !sh.querySelector('.recipe-full')) { clearInterval(window.__rt); return; } tick(); }, 1000);
+  let sx = null; rp.addEventListener('touchstart', e => { if (e.target.closest('input,textarea,.tmr')) return; sx = e.touches[0].clientX; }, { passive: true });
+  rp.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) < 70) return; if (dx < 0 && st.cur < LAST) { if (st.cur === -2 && !st.start) st.start = Date.now(); if (st.cur >= 0) st['s' + st.cur] = true; go(1); } else if (dx > 0 && st.cur > -2) go(-1); }, { passive: true });
+  paint(); clearInterval(window.__rt); window.__rt = setInterval(() => { if (!document.body.contains(rp)) { clearInterval(window.__rt); return; } tick(); }, 1000);
 }
+function closeRecipe(silent) { const rp = document.getElementById('rp'); if (!rp) return; rp.remove(); document.body.classList.remove('rp-open'); clearInterval(window.__rt); wakeOff(); if (!silent) render(); }
+addEventListener('popstate', () => { if (document.getElementById('rp')) closeRecipe(); });
+
+// Retour pour le Journal : une étape à part, après le repas. Le temps réel vient de « Commencer » → « Bon appétit ».
+function openFeedback(x) {
+  const k = fbKey(x), f = (S.journal = S.journal || {})[k] = S.journal[k] || { date: x.jour, repas: fbRepas(x), recette: x.titre };
+  openSheet(`<div class="fbp"><span class="kicker">Ton retour · ${esc(x.repas)}</span><h2>${esc(x.titre)}</h2>
+  ${f.temps ? `<p class="sub">Temps réel : ${hm(f.temps)}, de « Commencer » à « Bon appétit ».</p>` : ''}
+  <div class="fbq">Réussite</div><div class="fbstars">${[1, 2, 3, 4, 5].map(n => `<button class="fbstar${(f.reussite || 0) >= n ? ' on' : ''}" data-fbr="${n}">${n}</button>`).join('')}</div>
+  <div class="fbq">À refaire ?</div><div class="fbyn"><button class="chip${f.refaire === 'Oui' ? ' on' : ''}" data-fby="Oui">Oui</button><button class="chip${f.refaire === 'Non' ? ' on' : ''}" data-fby="Non">Non</button></div>
+  <textarea id="fbn" rows="3" placeholder="Ce qui a coincé, ce que tu changerais">${esc(f.notes || '')}</textarea>
+  <div class="btns"><button class="btn gold wide" data-fbsend>Envoyer au Journal</button></div></div>`);
+  const sh = $('#sheet');
+  sh.querySelectorAll('[data-fbr]').forEach(b => b.addEventListener('click', () => { f.reussite = +b.dataset.fbr; sh.querySelectorAll('[data-fbr]').forEach(z => z.classList.toggle('on', +z.dataset.fbr <= f.reussite)); save(); }));
+  sh.querySelectorAll('[data-fby]').forEach(b => b.addEventListener('click', () => { f.refaire = b.dataset.fby; sh.querySelectorAll('[data-fby]').forEach(z => z.classList.toggle('on', z === b)); save(); }));
+  sh.querySelector('[data-fbsend]').addEventListener('click', async () => {
+    f.notes = sh.querySelector('#fbn').value.trim(); if (!f.reussite) return toast('Donne une note, de 1 à 5');
+    f.sentAt = null; f.pending = true; keepRecipe(x, f); cancelNotif(8900 + (x.repas === 'Soir' ? 1 : 0)); save(); closeSheet(); render();
+    const ok = await sendJournal(false); toast(ok ? 'Noté dans le Journal' : 'Noté ; envoi au Journal dès qu’il y aura du réseau'); render();
+  });
+}
+
 function capBanner() {
   const g = grade(), c = chain(), m = miles(), p = port(m), pct = p.next ? Math.round((m - p.here[0]) / (p.next[0] - p.here[0]) * 100) : 100, t = today();
   return `<a class="cap" href="#bord"><div class="cap-l"><span class="lbl">${esc(g.name)}</span><b>${c.n} jour${c.n > 1 ? 's' : ''} de cap</b><span class="sub">${held(t) ? 'Jour tenu ✓' : 'Encore ' + (FLOOR - nChecks(t)) + ' case' + (FLOOR - nChecks(t) > 1 ? 's' : '') + ' pour tenir le jour'}</span></div>
@@ -594,8 +620,11 @@ function vCourses() {
   const sun = parse(t).getDay() === 6 ? key(addD(parse(t), 1)) : null;
   const keys = Object.keys(g).sort(), now = keys.filter(k => k <= t || k === 'zz' || k === sun), later = keys.filter(k => !now.includes(k));
   const block = k => `<section class="sec"><div class="sec-h">${esc(name(k))}<small>${g[k].filter(x => !x.done).length} restants</small></div>${g[k].sort(ord).map(x => `<div class="card${x.done ? ' done' : ''}"><div class="row"><button class="chk" data-shop="${x.id}" aria-label="Pris"><span class="box${x.done ? ' on' : ''}"></span></button><div class="grow"><span class="t">${esc(x.name)}${x.qty ? ' · ' + esc(x.qty) : ''}</span><span class="sub">${esc([x.aisle, x.price ? x.price + ' €' : '', x.note].filter(Boolean).join(' · '))}</span></div><button class="chip" data-delshop="${x.id}" aria-label="Supprimer">×</button></div></div>`).join('')}</section>`;
-  const nb = Object.keys(S.cookbook || {}).length;
-  return `${cuisineCard()}<a class="linkish" href="#recettes" style="display:inline-block;margin:6px 0 4px">Mes recettes réalisées${nb ? ' (' + nb + ')' : ''} →</a><div class="sec-h" style="margin-top:22px">Courses</div>${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
+  const tab = (S.ui = S.ui || {}).ctab || 'jour', left = now.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0), nb = Object.keys(S.cookbook || {}).length;
+  const tabs = `<nav class="ctabs">${[['jour', 'Aujourd’hui'], ['courses', 'Courses' + (left ? ' · ' + left : '')], ['recettes', 'Recettes' + (nb ? ' · ' + nb : '')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</nav>`;
+  if (tab === 'jour') return tabs + cuisineCard();
+  if (tab === 'recettes') return tabs + vRecettes();
+  return `${tabs}${now.map(block).join('') || '<div class="empty">Rien à acheter aujourd’hui.</div>'}
   ${later.length ? `<details class="sec"><summary class="btn small" style="list-style:none;display:inline-flex;align-items:center">Les jours suivants (${later.reduce((n, k) => n + g[k].filter(x => !x.done).length, 0)} articles)</summary>${later.map(block).join('')}</details>` : ''}
   <button class="btn soft" data-ticket>Photographier un ticket de caisse</button>
   <form class="btns" data-addshop><input name="a" placeholder="Article et quantité" style="flex:1 1 200px"><button class="btn small">Ajouter</button></form>
@@ -845,7 +874,7 @@ function bindPC() {
 function confirmDel(el) { if (el.dataset.armed) return true; el.dataset.armed = 1; el.textContent = 'Sûr ?'; setTimeout(() => { delete el.dataset.armed; el.textContent = '×'; }, 3000); return false; }
 
 /* ---------- rendu et navigation ---------- */
-const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], recettes: ['Mes recettes', vRecettes], reglages: ['Réglages', vReglages], tableau: ['Vue d’ensemble', vTableau], revue: ['Revue de la semaine', vRevue], frise: ['Planning', vFrise] };
+const ROUTES = { aujourdhui: ['Aujourd’hui', vToday], trier: ['Trier', vTri], projets: ['Projets', vProjets], sommeil: ['En sommeil', vSommeil], courses: ['Cuisine', vCourses], bord: ['Livre de bord', vBord], biblio: ['Bibliothèque', vBiblio], reglages: ['Réglages', vReglages], tableau: ['Vue d’ensemble', vTableau], revue: ['Revue de la semaine', vRevue], frise: ['Planning', vFrise] };
 function route() { const def = !native && innerWidth >= 900 && S.settings.relayUrl ? 'tableau' : 'aujourdhui'; const r = (location.hash || '#' + def).slice(1); return ROUTES[r] ? r : def; }
 function render() {
   const r = route(), [title, fn] = ROUTES[r];
@@ -856,7 +885,7 @@ function render() {
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
   const n = triCount(); $('#triCount').textContent = n ? '· ' + n : '';
   const h = $('#halo'); h.hidden = !S.unseen; $('#haloTxt').textContent = S.unseen + ' de Claude';
-  $('#fab').hidden = ['reglages', 'tableau', 'revue', 'frise'].includes(r);
+  $('#fab').hidden = ['reglages', 'tableau', 'revue', 'frise', 'courses'].includes(r);
   if (r === 'trier') bindSwipe();
   if (r === 'reglages') loadVersion();
   if (r === 'tableau' || r === 'revue' || r === 'frise') bindPC();
@@ -1016,7 +1045,7 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('[data-do]');
   if (d) { if (d.dataset.do === 'close') return closeSheet(); if (sheetSubmit) return sheetSubmit(d.dataset.do); }
   if (e.target.closest('a[target]')) return;
-  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport],[data-meal],[data-cb]');
+  const el = e.target.closest('[data-prayer],[data-ticket],[data-habit],[data-task],[data-step],[data-edit],[data-open],[data-tri],[data-block],[data-newproj],[data-sleep],[data-archive],[data-delstep],[data-wake],[data-wakedate],[data-retri],[data-delenvie],[data-delnote],[data-shop],[data-delshop],[data-sync],[data-clearshop],[data-savesheet],[data-exact],[data-export],[data-import],[data-update],[data-point],[data-accompli],[data-recipe],[data-plus],[data-yesterday],[data-saverelay],[data-pushrelay],[data-dbreload],[data-copyreport],[data-mailreport],[data-meal],[data-cb],[data-ctab],[data-fbopen]');
   if (!el) return;
   const ds = el.dataset, t = today();
   if (ds.meal) { const m = meals(t), c = S.checks[t] = S.checks[t] || {}, was = held(t); m[ds.meal] = { '': 'c', c: 'd', d: '' }[m[ds.meal] || '']; c.cuisine = !!(m.m && m.s && (m.m === 'c' || m.s === 'c')); const jal = autoJalons(); save(); render(); if (jal.length) toast('Jalon atteint : ' + jal[0].title + ' · sceau gagné'); else if (!was && held(t)) toast('Jour tenu · cap maintenu'); return; }
@@ -1030,6 +1059,8 @@ document.addEventListener('click', async e => {
   if ('newproj' in ds) return projectSheet(null);
   if (ds.sleep) return sleepSheet(findProj(ds.sleep), () => { openProj = null; });
   if ('recipe' in ds) return recipeSheet(+ds.recipe);
+  if (ds.ctab) { (S.ui = S.ui || {}).ctab = ds.ctab; save(); render(); scrollTo(0, 0); return; }
+  if (ds.fbopen != null) { const x = S.recipes[+ds.fbopen]; if (x) openFeedback(x); return; }
   if (ds.cb) { const r = (S.cookbook || {})[ds.cb]; if (r) openRecipe(r, true); return; }
   if (ds.plus) { const [pid, sid] = ds.plus.split('|'), p = findProj(pid), st = p.steps.find(z => z.id === sid); st.count = (st.count || 0) + 1; let msg = st.title + ' : ' + st.count + '/' + st.target; if (st.count >= st.target) { st.done = true; st.doneAt = new Date().toISOString(); const id = 'j:' + st.id; if (!S.seals.some(z => z.id === id)) S.seals.push({ id, name: st.target + ' ' + st.title.toLowerCase(), glyph: String(st.target), at: st.doneAt }); msg = 'Atteint : ' + st.title + ' (sceau gagné)'; } save(); render(); toast(msg); return; }
   if ('yesterday' in ds) {
